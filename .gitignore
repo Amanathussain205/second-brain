@@ -11,5 +11,7 @@ data/
 __pycache__/
 *.pyc
 
+# Personal files (kept locally, not published)
 Second_Brain_Project_Proposal.pdf
 .vscode/
+docs/PROGRESS.md

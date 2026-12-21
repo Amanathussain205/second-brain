@@ -5,7 +5,7 @@ Drop your notes into a folder, index them, and ask questions in plain language.
 Every answer comes only from your own documents, with numbered citations back to the exact file and section.
 
 > **Status:** Phases 1 to 3 of 8 are complete: foundation, document ingestion, and a basic RAG pipeline.
-> Advanced retrieval and evaluation are next. See [`docs/PROGRESS.md`](docs/PROGRESS.md) for the detailed build log.
+> Advanced retrieval and evaluation are next. See the roadmap below.
 
 ---
 
@@ -133,8 +133,6 @@ Second Brain/
 ├── data/
 │   ├── raw/              # your documents (git-ignored)
 │   └── chroma/           # vector store, rebuilt by ingestion (git-ignored)
-├── docs/
-│   └── PROGRESS.md       # build log: what each phase achieved and the problems hit
 ├── src/
 │   ├── config.py
 │   ├── ingestion/        # loader, splitter, embedder, store
