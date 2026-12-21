@@ -1,0 +1,12 @@
+# Secrets
+.env
+
+# Virtual environment
+.venv/
+
+# Local data (documents, vector store)
+data/
+
+# Python cache
+__pycache__/
+*.pyc
