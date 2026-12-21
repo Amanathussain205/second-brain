@@ -1,0 +1,159 @@
+# Second Brain
+
+An AI-powered personal knowledge base built with Retrieval-Augmented Generation (RAG).
+Drop your notes into a folder, index them, and ask questions in plain language.
+Every answer comes only from your own documents, with numbered citations back to the exact file and section.
+
+> **Status:** Phases 1 to 3 of 8 are complete: foundation, document ingestion, and a basic RAG pipeline.
+> Advanced retrieval and evaluation are next. See [`docs/PROGRESS.md`](docs/PROGRESS.md) for the detailed build log.
+
+---
+
+## Example
+
+```
+> python -m src.generation.rag "How does BM25 differ from semantic search?"
+
+BM25 is a lexical (keyword-based) ranking method that scores documents by how often
+the query terms appear ... Semantic search, on the other hand, embeds the query and
+documents into a vector space ... [1][2]
+
+Sources:
+  [1] 02_Advanced_Retrieval_Techniques.md > 2. BM25 keyword retrieval
+  [2] 02_Advanced_Retrieval_Techniques.md > 1. Why basic semantic retrieval is not always enough
+  ...
+```
+
+If the answer isn't in your notes, it says so instead of guessing:
+
+```
+> python -m src.generation.rag "What is the capital of France?"
+
+I couldn't find this in your notes.
+```
+
+---
+
+## Features (so far)
+
+- **Document ingestion**
+  - Loads Markdown and text files.
+  - Splits them by headings first, then by size.
+  - Embeds each chunk locally.
+  - Stores everything in a persistent vector database.
+- **Idempotent indexing**
+  - Every chunk has a stable ID, and each file's old chunks are replaced on re-index.
+  - Re-running never duplicates chunks or leaves stale ones behind.
+- **Grounded answers**
+  - The LLM is restricted to the retrieved sources and must cite them as `[n]`.
+  - It falls back to "I couldn't find this in your notes" when the sources don't cover the question.
+- **Prompt-injection guard**
+  - Retrieved text is treated as data, never as instructions.
+- **Central configuration**
+  - Every tunable value (chunk size, `top_k`, models, paths) lives in one typed settings object.
+  - Any value can be overridden from `.env`.
+
+## Architecture
+
+```
+Ingestion:   data/raw/*.md ─► load ─► split (headers → size) ─► embed (Ollama) ─► Chroma (on disk)
+
+Query:       question ─► embed ─► retrieve top-k chunks ─► grounded prompt ─► LLM (Groq) ─► answer + sources
+```
+
+| Module | Responsibility |
+|---|---|
+| `src/config.py` | Typed settings (pydantic-settings), read from `.env` |
+| `src/ingestion/loader.py` | Files → LangChain `Document`s with source metadata |
+| `src/ingestion/splitter.py` | Markdown header split, then recursive size split |
+| `src/ingestion/embedder.py` | Embedding model factory (Ollama `nomic-embed-text`) |
+| `src/ingestion/store.py` | Chroma collection with idempotent per-file indexing |
+| `src/retrieval/retriever.py` | Top-k similarity retriever |
+| `src/generation/rag.py` | Grounded prompt, LLM call, answer with citations |
+
+## Tech stack
+
+| Component | Choice | Why |
+|---|---|---|
+| Language | Python 3.12 | |
+| RAG framework | LangChain (`langchain-core`) | Standard interfaces for documents, retrievers, and chains |
+| Embeddings | Ollama + `nomic-embed-text` (768-dim) | Runs locally on CPU, reads about 8k tokens |
+| Vector store | Chroma (cosine distance) | Lightweight, persistent, no server needed |
+| LLM | Groq API (`openai/gpt-oss-20b` by default) | Fast hosted inference |
+| Config | pydantic-settings | Typed, validated, `.env`-driven |
+
+Planned: BM25 and hybrid search, cross-encoder reranking, FastAPI, PostgreSQL, Streamlit, RAGAS evaluation.
+
+---
+
+## Getting started
+
+### Prerequisites
+- Python 3.12
+- [Ollama](https://ollama.com) installed and running, with the embedding model pulled:
+  ```
+  ollama pull nomic-embed-text
+  ```
+- A free [Groq API key](https://console.groq.com/keys)
+
+### Install (Windows / PowerShell)
+```
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+### Configure
+Create a `.env` file in the project root:
+```
+GROQ_API_KEY=your_key_here
+```
+Any setting in `src/config.py` can be overridden the same way, for example `CHUNK_SIZE=800`, `TOP_K=6`, or `LLM_MODEL=openai/gpt-oss-120b`.
+`.env` is git-ignored. Never commit it.
+
+### Use
+1. Put your `.md` or `.txt` notes in `data/raw/`.
+2. Build or refresh the index. It's safe to re-run:
+   ```
+   python -m src.ingestion.store
+   ```
+3. Ask a question:
+   ```
+   python -m src.generation.rag "your question here"
+   ```
+
+Run every module with `python -m ...` from the project root. Running a file by its path breaks the `src` imports.
+
+---
+
+## Project structure
+
+```
+Second Brain/
+├── data/
+│   ├── raw/              # your documents (git-ignored)
+│   └── chroma/           # vector store, rebuilt by ingestion (git-ignored)
+├── docs/
+│   └── PROGRESS.md       # build log: what each phase achieved and the problems hit
+├── src/
+│   ├── config.py
+│   ├── ingestion/        # loader, splitter, embedder, store
+│   ├── retrieval/        # retriever
+│   └── generation/       # RAG answer generation
+├── tests/
+├── requirements.txt      # pinned versions
+└── .env                  # secrets and overrides (git-ignored)
+```
+
+## Roadmap
+
+- [x] Phase 1: Foundation (project structure, configuration)
+- [x] Phase 2: Document ingestion (load, split, embed, store)
+- [x] Phase 3: Basic RAG pipeline (retrieve, grounded prompt, LLM, citations)
+- [ ] Phase 4: Advanced retrieval (BM25, hybrid search, MMR, query rewriting, reranking)
+- [ ] Phase 5: FastAPI backend and PostgreSQL document management
+- [ ] Phase 6: Streamlit frontend
+- [ ] Phase 7: Evaluation with RAGAS (recall@k, faithfulness, answer relevancy)
+- [ ] Phase 8: Hardening and deployment readiness
+
+Out of scope for this project: agents, LangGraph, and multi-agent orchestration.

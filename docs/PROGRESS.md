@@ -3,7 +3,7 @@
 What each step achieved, the problems we hit, and the ideas worth remembering.
 Written for my own understanding. Updated as the project grows.
 
-Last updated: 21 December 2026
+Last updated: 22 December 2026
 
 ---
 
@@ -34,7 +34,7 @@ Result today: 3 notes, 49 chunks, saved in `data/chroma`. The query "How does BM
 
 ### What we achieved
 - Folder layout: `data/raw/` for my documents, `src/ingestion`, `src/retrieval`, `src/generation`, `tests/`.
-- A Python 3.12 virtual environment (`.venv`) and git initialised (nothing committed yet).
+- A Python 3.12 virtual environment (`.venv`) and a git repository, pushed to GitHub (`Amanathussain205/second-brain`, branch `main`).
 - `src/config.py`: one `Settings` object that holds every setting (paths, chunk size, model names, collection name).
 
 ### How config.py works
@@ -196,6 +196,43 @@ python -m src.generation.rag "How does BM25 differ from semantic search?"
 
 ---
 
+## Version control (GitHub)
+
+### What we achieved
+- The repository is on GitHub (`Amanathussain205/second-brain`), branch `main`, in sync with my local copy.
+- `.env` (API key) and `data/` (my notes plus the rebuildable vector store) are excluded by `.gitignore`. I checked on GitHub after the first push.
+- I write and push every commit myself.
+
+### Commit message standard: Conventional Commits
+Format: `type(scope): short summary`, plus an optional body that explains *why*.
+
+| Type | When |
+|---|---|
+| `feat` | New feature |
+| `fix` | Bug fix |
+| `docs` | Documentation only |
+| `refactor` | Restructure without changing behaviour |
+| `test` | Tests |
+| `build` | Dependencies / packaging |
+| `chore` | Housekeeping |
+
+Scopes for this project: `config`, `ingestion`, `retrieval`, `generation`, `docs`.
+Summary rules: imperative mood ("add", not "added"), lowercase, no full stop, about 72 characters max.
+
+Examples:
+- `feat(retrieval): add BM25 and hybrid search`
+- `fix(generation): force UTF-8 console output on Windows`
+
+### Challenges and lessons
+- **Unwanted commit metadata.** Local commits had been created with an extra `Co-Authored-By` line I never approved. I removed the whole history with `git update-ref -d HEAD`, which keeps the files, and re-committed as the sole author.
+  - Lesson: inspect `git log --format=full` before the first push.
+- **Placeholder remote URL.** `git remote add origin .../YOUR-REPO-NAME.git` was run with the placeholder, so the push went nowhere. Fixed with `git remote set-url origin <real URL>`.
+- **Diverged history ("ahead 1, behind 1").** An older-style commit was pushed, then replaced locally by a Conventional Commits one. A normal push was rejected, so I ran `git push --force-with-lease origin main`.
+  - `--force-with-lease` refuses to overwrite remote work I haven't seen. Plain `--force` would overwrite blindly.
+  - Force-pushing `main` is only acceptable on a solo repo. Never do it on shared history.
+
+---
+
 ## Dependencies (pinned in requirements.txt)
 
 | Package | Used for |
@@ -218,10 +255,12 @@ Exact versions are pinned for reproducibility.
 - **Understanding model limits:** context length, and why mixing embedding models breaks search.
 - **Secrets awareness:** `.gitignore` limits, and `SecretStr` for the Groq key.
 - **Prompt engineering for grounding:** citations, a fallback, and a prompt-injection guard.
+- **Git hygiene:** Conventional Commits, checking commit metadata before pushing, and `--force-with-lease` versus `--force`.
 - **Evaluation mindset:** test sets, recall@k, faithfulness. Measure, don't "feel".
 
 ## Open items / ideas for later
 - [ ] Content-hash IDs so unchanged chunks are not re-embedded.
 - [ ] Support PDF (`pypdf`) and DOCX.
 - [ ] Phase 7: nomic prefixes on vs off, chunk size 500 vs 1000, `nomic-embed-text` vs `bge-m3`.
-- [ ] First git commit.
+- [x] First git commit and push to GitHub.
+- [ ] Phase 4 prep: a small evaluation set (questions plus correct sections) so new retrieval techniques can be measured against today's baseline.
