@@ -5,7 +5,7 @@ Drop your notes into a folder, index them, and ask questions in plain language.
 Every answer comes only from your own documents, with numbered citations back to the exact file and section.
 
 > **Status:** Phases 1 to 3 of 8 are complete: foundation, document ingestion, and a basic RAG pipeline.
-> Advanced retrieval and evaluation are next. See the roadmap below.
+> A retrieval test set and baseline are in place, and advanced retrieval is in progress. See the roadmap below.
 
 ---
 
@@ -49,6 +49,9 @@ I couldn't find this in your notes.
   - It falls back to "I couldn't find this in your notes" when the sources don't cover the question.
 - **Prompt-injection guard**
   - Retrieved text is treated as data, never as instructions.
+- **Measured retrieval quality**
+  - A fixed set of 24 questions, each labelled with the sections that answer it.
+  - Every run saves its scores together with the settings that produced them.
 - **Central configuration**
   - Every tunable value (chunk size, `top_k`, models, paths) lives in one typed settings object.
   - Any value can be overridden from `.env`.
@@ -70,6 +73,7 @@ Query:       question ─► embed ─► retrieve top-k chunks ─► grounded 
 | `src/ingestion/store.py` | Chroma collection with idempotent per-file indexing |
 | `src/retrieval/retriever.py` | Top-k similarity retriever |
 | `src/generation/rag.py` | Grounded prompt, LLM call, answer with citations |
+| `eval/evaluate_retrieval.py` | Scores retrieval on the test set (hit rate, recall, MRR) |
 
 ## Tech stack
 
@@ -82,7 +86,7 @@ Query:       question ─► embed ─► retrieve top-k chunks ─► grounded 
 | LLM | Groq API (`openai/gpt-oss-20b` by default) | Fast hosted inference |
 | Config | pydantic-settings | Typed, validated, `.env`-driven |
 
-Planned: BM25 and hybrid search, cross-encoder reranking, FastAPI, PostgreSQL, Streamlit, RAGAS evaluation.
+Planned: BM25 hybrid search, cross-encoder reranking, FastAPI, PostgreSQL, Streamlit, RAGAS evaluation.
 
 ---
 
@@ -126,6 +130,25 @@ Run every module with `python -m ...` from the project root. Running a file by i
 
 ---
 
+## Evaluation
+
+```
+python -m eval.evaluate_retrieval my-label
+```
+
+| Retrieval setup | hit@1 | hit@4 | hit@8 | recall@4 | MRR |
+|---|---|---|---|---|---|
+| Vector search only (baseline) | 0.667 | 0.917 | 1.000 | 0.896 | 0.782 |
+
+- **hit@k:** share of questions with at least one correct section in the top k results.
+- **recall@k:** share of each question's correct sections found in the top k, averaged.
+- **MRR:** how high the first correct section ranks (1.0 means always first).
+
+The test set is small (24 questions over 3 documents), so one question moves hit@k by about 4 points. Treat small differences as noise.
+The questions are written for the author's own notes, which are not published. To evaluate your own documents, edit `eval/retrieval_testset.json`.
+
+---
+
 ## Project structure
 
 ```
@@ -138,6 +161,10 @@ Second Brain/
 │   ├── ingestion/        # loader, splitter, embedder, store
 │   ├── retrieval/        # retriever
 │   └── generation/       # RAG answer generation
+├── eval/
+│   ├── retrieval_testset.json   # questions and their correct sections
+│   ├── evaluate_retrieval.py
+│   └── results/                 # one JSON file per run
 ├── tests/
 ├── requirements.txt      # pinned versions
 └── .env                  # secrets and overrides (git-ignored)
@@ -148,10 +175,12 @@ Second Brain/
 - [x] Phase 1: Foundation (project structure, configuration)
 - [x] Phase 2: Document ingestion (load, split, embed, store)
 - [x] Phase 3: Basic RAG pipeline (retrieve, grounded prompt, LLM, citations)
-- [ ] Phase 4: Advanced retrieval (BM25, hybrid search, MMR, query rewriting, reranking)
+- [ ] Phase 4: Advanced retrieval (in progress)
+  - [x] Retrieval test set and baseline
+  - [ ] BM25 and hybrid search, MMR, query rewriting, reranking
 - [ ] Phase 5: FastAPI backend and PostgreSQL document management
 - [ ] Phase 6: Streamlit frontend
-- [ ] Phase 7: Evaluation with RAGAS (recall@k, faithfulness, answer relevancy)
+- [ ] Phase 7: Answer evaluation with RAGAS (faithfulness, answer relevancy)
 - [ ] Phase 8: Hardening and deployment readiness
 
 Out of scope for this project: agents, LangGraph, and multi-agent orchestration.
