@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     raw_data_dir: Path = PROJECT_ROOT / "data" / "raw"
     chroma_dir: Path = PROJECT_ROOT / "data" / "chroma"
 
+    # --- Uploads ---
+    max_upload_mb: int = 10  # keep in step with maxUploadSize in .streamlit/config.toml
+    max_chunks_per_file: int = 2000  # a larger file would take too long to embed on a CPU
+
     # --- Chunking (step 2) ---
     chunk_size: int = 1000
     chunk_overlap: int = 150

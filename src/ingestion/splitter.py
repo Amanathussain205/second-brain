@@ -7,6 +7,7 @@ Two passes:
 """
 
 import logging
+from collections import Counter
 
 from langchain_core.documents import Document
 from langchain_text_splitters import (
@@ -43,13 +44,16 @@ def split_documents(docs: list[Document]) -> list[Document]:
     )
 
     chunks: list[Document] = []
+    chunks_per_file: Counter[str] = Counter()  # a PDF is several Documents, one per page
     for doc in docs:
         sections = split_by_headers(doc) if doc.metadata.get("file_type") == "md" else [doc]
         doc_chunks = size_splitter.split_documents(sections)
 
         # Position of each chunk inside its file: needed for stable IDs in step 4.
-        for i, chunk in enumerate(doc_chunks):
-            chunk.metadata["chunk_index"] = i
+        for chunk in doc_chunks:
+            source = chunk.metadata["source"]
+            chunk.metadata["chunk_index"] = chunks_per_file[source]
+            chunks_per_file[source] += 1
         chunks.extend(doc_chunks)
 
     logger.info("Split %d documents into %d chunks", len(docs), len(chunks))

@@ -61,6 +61,8 @@ I couldn't find this in your notes.
   - Every run saves its scores together with the settings that produced them.
 - **Chat page**
   - Ask questions in the browser, and open each cited source to read the exact passage.
+  - Upload, replace and remove notes from the sidebar.
+  - PDF answers cite the page number. Scanned PDFs aren't supported, because their pages are images.
 - **Central configuration**
   - Every tunable value (chunk size, `top_k`, models, paths) lives in one typed settings object.
   - Any value can be overridden from `.env`.
@@ -81,6 +83,7 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► rera
 | `src/ingestion/splitter.py` | Markdown header split, then recursive size split |
 | `src/ingestion/embedder.py` | Embedding model factory (Ollama `nomic-embed-text`) |
 | `src/ingestion/store.py` | Chroma collection with idempotent per-file indexing |
+| `src/ingestion/documents.py` | Checks, adds and removes single documents |
 | `src/retrieval/retriever.py` | Returns the retriever chosen in settings |
 | `src/retrieval/hybrid.py` | BM25 index, rank fusion and the hybrid retriever |
 | `src/retrieval/reranker.py` | Cross-encoder that reorders the candidates |
@@ -100,6 +103,7 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► rera
 | Reranking | `ms-marco-MiniLM-L-6-v2` on ONNX Runtime | 91 MB, runs on CPU without PyTorch |
 | LLM | Groq API (`openai/gpt-oss-20b` by default) | Fast hosted inference |
 | Frontend | Streamlit | A chat page in plain Python |
+| PDF reading | `pypdf` | Small, pure Python |
 | Config | pydantic-settings | Typed, validated, `.env`-driven |
 
 Planned: FastAPI, PostgreSQL, RAGAS evaluation.
@@ -134,7 +138,7 @@ Any setting in `src/config.py` can be overridden the same way, for example `CHUN
 The first question also downloads the 91 MB reranking model from Hugging Face.
 
 ### Use
-1. Put your `.md` or `.txt` notes in `data/raw/`.
+1. Put your `.md`, `.txt` or `.pdf` files in `data/raw/`.
 2. Build or refresh the index. It's safe to re-run:
    ```
    python -m src.ingestion.store
@@ -147,6 +151,8 @@ The first question also downloads the 91 MB reranking model from Hugging Face.
    ```
    python -m src.generation.rag "your question here"
    ```
+
+You can also add notes from the chat page, which indexes them straight away. Removed notes move to `data/removed/`.
 
 The chat page has no login, so it only accepts connections from your own computer. Each question is answered on its own, without memory of earlier ones.
 
@@ -217,7 +223,7 @@ Second Brain/
 - [ ] Phase 5: FastAPI backend and PostgreSQL document management
 - [ ] Phase 6: Streamlit frontend (in progress)
   - [x] Chat page with sources
-  - [ ] Upload and manage documents
+  - [x] Upload and remove `.md`, `.txt` and `.pdf` files
 - [ ] Phase 7: Answer evaluation with RAGAS (faithfulness, answer relevancy)
 - [ ] Phase 8: Hardening and deployment readiness
 

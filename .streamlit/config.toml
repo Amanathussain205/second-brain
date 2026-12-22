@@ -1,6 +1,8 @@
 [server]
 address = "localhost"  # only this computer can open the app
 
+maxUploadSize = 10  # MB, same as max_upload_mb in src/config.py
+
 [browser]
 gatherUsageStats = false
 

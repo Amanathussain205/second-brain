@@ -12,6 +12,8 @@ import streamlit as st
 
 from src.config import settings
 from src.generation.rag import NOT_FOUND, answer_question
+from src.ingestion.documents import DocumentError, add_document, list_documents, remove_document
+from src.ingestion.loader import LOADERS
 from src.ingestion.store import get_vector_store
 from src.retrieval.retriever import get_retriever
 
@@ -31,9 +33,14 @@ def load_retriever():
 
 
 @st.cache_data(show_spinner=False)
-def list_notes() -> list[str]:
-    metadatas = get_vector_store().get(include=["metadatas"])["metadatas"]
-    return sorted({m["file_name"] for m in metadatas})
+def list_notes() -> dict[str, int]:
+    return list_documents(get_vector_store())
+
+
+def reload_notes() -> None:
+    """Forget the cached search index, so the next question sees the current notes."""
+    load_retriever.clear()
+    list_notes.clear()
 
 
 def as_safe_markdown(text: str) -> str:
@@ -53,7 +60,7 @@ def explain_error(error: Exception) -> str:
         return "Can't reach Groq. Check your internet connection, then ask again."
     if isinstance(error, (ConnectionError, httpx.ConnectError)):
         return "Can't reach Ollama. Open the Ollama app, then ask again."
-    if isinstance(error, RuntimeError):  # our own messages: missing key, empty collection
+    if isinstance(error, (RuntimeError, DocumentError)):  # our own messages
         return str(error)
     return f"Something went wrong ({type(error).__name__}). The terminal shows the details."
 
@@ -75,6 +82,65 @@ def show_message(message: dict) -> None:
             st.warning("This answer cites no source, so check it before relying on it.")
 
 
+def add_uploads(files: list, replace: bool) -> list[tuple[str, str]]:
+    """Add each file and return (kind, message) notices. One bad file doesn't stop the rest."""
+    notices = []
+    for file in files:
+        try:
+            count = add_document(get_vector_store(), file.name, file.getvalue(), replace)
+            notices.append(("success", f"Added {file.name} ({count} passage{'s' if count != 1 else ''})."))
+        except Exception as error:
+            if not isinstance(error, DocumentError):
+                logger.exception("Failed to add %s", file.name)
+            notices.append(("error", f"{file.name}: {explain_error(error)}"))
+    reload_notes()
+    return notices
+
+
+def show_notes_sidebar() -> None:
+    with st.form("upload", clear_on_submit=True):
+        files = st.file_uploader(
+            "Add notes", type=[s.lstrip(".") for s in sorted(LOADERS)], accept_multiple_files=True
+        )
+        replace = st.checkbox("Replace files that have the same name")
+        submitted = st.form_submit_button("Add to my notes")
+    if submitted and files:
+        with st.spinner("Reading and indexing. Long files can take a few minutes."):
+            st.session_state["notices"] = add_uploads(files, replace)
+        st.rerun()
+
+    # The container is always there, so the panel below stays open when a notice disappears.
+    with st.container():
+        for kind, text in st.session_state.pop("notices", []):
+            (st.success if kind == "success" else st.error)(text)
+
+    st.subheader("Your notes")
+    try:
+        notes = list_notes()
+    except Exception as error:
+        logger.exception("Failed to list notes")
+        st.error(explain_error(error))
+        return
+    if not notes:
+        st.write("No notes yet. Add a file above to start.")
+        return
+    for name, count in notes.items():
+        st.text(f"{name} ({count})", help="The number of passages this file was split into")
+
+    with st.popover("Remove a note"):
+        name = st.selectbox("Note to remove", list(notes), index=None, placeholder="Choose a note")
+        st.caption("The file moves to data/removed, so you can get it back.")
+        if st.button("Remove", disabled=name is None):
+            try:
+                remove_document(get_vector_store(), name)
+                st.session_state["notices"] = [("success", f"Removed {name}.")]
+            except Exception as error:
+                logger.exception("Failed to remove %s", name)
+                st.session_state["notices"] = [("error", explain_error(error))]
+            reload_notes()
+            st.rerun()
+
+
 def get_reply(question: str) -> dict:
     try:
         result = answer_question(question, load_retriever())
@@ -91,16 +157,9 @@ st.caption("Ask a question about your notes. Each question is answered on its ow
 messages = st.session_state.setdefault("messages", [])
 
 with st.sidebar:
-    st.subheader("Your notes")
-    try:
-        for name in list_notes():
-            st.text(name)
-    except Exception as error:
-        logger.exception("Failed to list notes")
-        st.error(explain_error(error))
+    show_notes_sidebar()
     if st.button("Reload notes", help="Use this after running python -m src.ingestion.store"):
-        load_retriever.clear()
-        list_notes.clear()
+        reload_notes()
         st.rerun()
     if st.button("Clear chat", disabled=not messages):
         messages.clear()

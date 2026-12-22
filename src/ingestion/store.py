@@ -2,8 +2,9 @@
 
 Re-running ingestion is safe (idempotent):
 - every chunk gets a fixed ID built from its file path and chunk_index, and
-- before a file is (re)indexed, all of its old chunks are deleted, so a file
+- when a file is (re)indexed, all of its old chunks are deleted, so a file
   that shrinks from 12 chunks to 9 leaves no stale leftovers behind.
+Embedding runs before the delete, so if Ollama fails the old chunks survive.
 """
 
 import logging
@@ -42,11 +43,20 @@ def index_chunks(store: Chroma, chunks: list[Document]) -> None:
         chunks_by_source[chunk.metadata["source"]].append(chunk)
 
     for source, file_chunks in chunks_by_source.items():
-        old_ids = store.get(where={"source": source})["ids"]
+        texts = [c.page_content for c in file_chunks]
+        vectors = store.embeddings.embed_documents(texts)
+
+        old_ids = store.get(where={"source": source}, include=[])["ids"]
         if old_ids:
             store.delete(ids=old_ids)
 
-        store.add_documents(file_chunks, ids=[make_chunk_id(c) for c in file_chunks])
+        # LangChain's add_documents would embed again, so write to the collection directly.
+        store._collection.add(
+            ids=[make_chunk_id(c) for c in file_chunks],
+            documents=texts,
+            embeddings=vectors,
+            metadatas=[c.metadata for c in file_chunks],
+        )
         logger.info(
             "Indexed %s: removed %d old chunks, added %d",
             Path(source).name, len(old_ids), len(file_chunks),

@@ -54,12 +54,19 @@ def get_llm() -> ChatGroq:
     )
 
 
+def get_location(doc: Document) -> str:
+    """Where in the file a chunk came from: its section heading, or its page in a PDF."""
+    if "page" in doc.metadata:
+        return f"page {doc.metadata['page']}"
+    return doc.metadata.get("h2", "")
+
+
 def format_context(docs: list[Document]) -> str:
     """Give each chunk an id and label it with its file and section, so the LLM can cite it."""
     blocks = []
     for i, doc in enumerate(docs, start=1):
         # "12. Choosing techniques" -> "Choosing techniques", so 12 isn't mistaken for an id.
-        section = re.sub(r"^\d+\.\s*", "", doc.metadata.get("h2", ""))
+        section = re.sub(r"^\d+\.\s*", "", get_location(doc))
         blocks.append(
             f'<source id="{i}" file="{doc.metadata["file_name"]}" section="{section}">\n'
             f"{doc.page_content}\n</source>"
@@ -86,7 +93,7 @@ def answer_question(question: str, retriever: BaseRetriever | None = None) -> di
         {
             "number": i,
             "file_name": d.metadata["file_name"],
-            "section": d.metadata.get("h2", ""),
+            "section": get_location(d),
             "text": d.page_content,
         }
         for i, d in enumerate(docs, start=1)
