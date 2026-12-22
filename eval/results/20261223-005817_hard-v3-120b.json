@@ -1,0 +1,71 @@
+{
+  "label": "hard-v3-120b",
+  "llm_model": "openai/gpt-oss-120b",
+  "top_k": 6,
+  "answers": [
+    {
+      "id": "h02",
+      "question": "My chunks are tiny and precise, but the answers lack context. Should I make the chunks bigger or change the retrieval method? What does each option cost me?",
+      "must_cover": [
+        "bigger chunks may add unrelated text and use up the context window",
+        "parent-document retrieval matches small chunks but returns the larger section",
+        "too large a parent can also waste context"
+      ],
+      "answer": "**Recommendation** – Keep the tiny, precise chunks but add a *parent‑document retrieval* step; only increase chunk size if you cannot keep reliable links to larger sections.  \n\n**Why larger chunks help**  \n- Bigger chunks contain more surrounding text, so the LLM sees the context that tiny chunks miss [3].  \n- The trade‑off is higher token usage and a risk of pulling in unrelated material that wastes the context window [3].  \n\n**Why changing the retrieval method helps**  \n- Parent‑document retrieval matches the precise child chunk you already have, then supplies its parent section as context [2].  \n- This gives the needed surrounding information without inflating every chunk, preserving precision while limiting extra tokens.  \n- The cost is extra bookkeeping: you must store and maintain the child‑to‑parent links and retrieve two pieces per query, which adds a small processing overhead [2].  \n\n**Cost comparison**\n\n| Option | Token cost | Implementation complexity | Risk |\n|--------|------------|---------------------------|------|\n| Enlarge chunks | ↑ token count per request (larger passages) | Low (just change chunker) | May include irrelevant text, reducing answer focus [3] |\n| Parent‑document retrieval | Slight ↑ tokens (parent + child) | Medium (track links, two‑step retrieval) | Needs reliable child‑parent mapping; overly large parents waste space [2] |\n\n**My reasoning:** Your problem stems from missing context, which is exactly what larger chunks or parent‑document retrieval aim to provide. Enlarging chunks solves the symptom but incurs higher token usage and possible noise. Switching to parent‑document retrieval preserves the precision of tiny chunks while adding just enough surrounding text, with only modest added complexity. Therefore, adopt parent‑document retrieval first; only consider larger chunks if linking proves impractical.",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 9. Parent-document retrieval",
+        "01_RAG_Fundamentals.md > 3. Chunking"
+      ],
+      "seconds": 6.5
+    },
+    {
+      "id": "h03",
+      "question": "If I add a reranker but my recall is still low, what is going wrong and what should I change first?",
+      "must_cover": [
+        "a reranker only reorders candidates it receives",
+        "it cannot recover evidence that was not retrieved",
+        "fix or widen the initial retrieval"
+      ],
+      "answer": "**What’s going wrong**\n\n- Your recall stays low because the reranker can only reorder the passages it receives; it cannot bring back relevant chunks that the initial retriever never returned [5].  \n- Low recall means the retrieved context does not contain the needed information, even before reranking [2].\n\n**What to change first**\n\n- **Improve the initial retrieval step** – broaden the candidate set or use a more effective retriever (e.g., larger k, hybrid BM25 + vector search, different embedding model, or smaller chunk size) so that more relevant passages are included [1][5].  \n- Optionally add **multi‑query retrieval** to generate alternative queries and increase coverage, but only after the basic retriever is tuned [3].\n\n**How to verify**\n\n- Follow the observability checklist: confirm the source documents were ingested, parsed, and chunked correctly, then check whether the retrieval stage returns the relevant IDs [4].\n\n**My reasoning:** The sources state that recall measures whether the needed information appears in the retrieved context [2] and that a reranker cannot recover missing evidence [5]. Therefore, low recall after adding a reranker points to a failure in the upstream retrieval stage. The most direct remedy is to adjust the retrieval configuration (candidate pool size, model, or query formulation) before tweaking the reranker.",
+      "cited": [
+        "03_RAG_Engineering_and_Evaluation.md > 9. A controlled experiment",
+        "03_RAG_Engineering_and_Evaluation.md > 7. Retrieval metrics",
+        "02_Advanced_Retrieval_Techniques.md > 6. Multi-query retrieval",
+        "03_RAG_Engineering_and_Evaluation.md > 11. Observability and debugging",
+        "02_Advanced_Retrieval_Techniques.md > 10. Cross-encoder reranking"
+      ],
+      "seconds": 5.5
+    },
+    {
+      "id": "h07",
+      "question": "What is the trade-off between multi-query retrieval and simply raising top-k?",
+      "must_cover": [
+        "multi-query broadens coverage with different wordings",
+        "multi-query adds latency, cost or query drift",
+        "larger k can add irrelevant material or prompt size"
+      ],
+      "answer": "**Trade‑off**\n\n| Approach | What it gains | What it costs |\n|----------|---------------|---------------|\n| **Multi‑query retrieval** – generates several alternative queries and merges the results. | Broader retrieval coverage because different formulations can match passages that a single query would miss [1]. | Extra latency and model cost for generating and running multiple queries; risk of duplicate results and query drift that may pull in information only loosely related to the original question [1]. |\n| **Raising top‑k on a single query** – returns more candidates from the original query. | Higher recall: more of the relevant set may appear in the larger list [3]. | Precision can drop because the additional slots are often filled with irrelevant or near‑duplicate passages, and the method does not address the lack of diversity that alternative phrasings provide [3]. |\n\n**My reasoning:** Multi‑query retrieval tackles the *coverage* problem by asking the system to look for the answer in several linguistic angles, which can retrieve relevant passages that a single query would miss, but it does so at the expense of speed, compute, and possible drift. Simply increasing top‑k keeps the query unchanged, so it may catch more of the same type of hits (improving recall) but typically adds noise and duplicate content without the diversity benefit of multiple queries. The choice depends on whether you value broader semantic coverage (favor multi‑query) or just want a quick boost in recall with acceptable precision loss (raise top‑k).",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 6. Multi-query retrieval",
+        "03_RAG_Engineering_and_Evaluation.md > 7. Retrieval metrics"
+      ],
+      "seconds": 5.9
+    },
+    {
+      "id": "h10",
+      "question": "My notes say hybrid search is better than vector search. Would you recommend it for every project?",
+      "must_cover": [
+        "no technique is best for everything, or the notes do not claim hybrid is always better",
+        "depends on content or query type",
+        "measure it against a baseline"
+      ],
+      "answer": "Your notes do not state that hybrid search is universally better than pure vector search; they describe its strengths and note that advanced retrieval methods are complementary rather than a one‑size‑fits‑all solution [6].\n\n**Recommendation:** Hybrid search should be used when its advantages align with the project’s needs, not for every project.\n\n- **When to choose hybrid search**  \n  - The knowledge base contains both natural‑language explanations and exact technical terminology, so combining lexical (BM25) and semantic (vector) signals can improve coverage [1][2].  \n  - You need to mitigate failures of a single retriever (e.g., missed terms or semantic gaps) by fusing results [2].\n\n- **When pure vector search may suffice**  \n  - The corpus is homogeneous and primarily semantic, making a single vector retriever efficient and cost‑effective.  \n  - Latency or cost constraints limit the extra computation of running two retrievers and a fusion step [6].\n\n- **Trade‑offs**  \n  - Hybrid search adds complexity: you must normalize scores or use rank‑based fusion (e.g., Reciprocal Rank Fusion) to combine lists [2].  \n  - It can increase latency and resource usage compared to a single vector query [6].\n\n**My reasoning:** Because advanced retrieval techniques are chosen to address specific failures and constraints, hybrid search is beneficial in contexts where both lexical and semantic signals are needed, but it is not the default choice for every project. Evaluate the knowledge‑base composition, performance budget, and retrieval quality goals before deciding.",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 3. Hybrid search",
+        "02_Advanced_Retrieval_Techniques.md > 3. Hybrid search",
+        "02_Advanced_Retrieval_Techniques.md > Key takeaway"
+      ],
+      "seconds": 6.6
+    }
+  ]
+}

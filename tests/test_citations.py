@@ -33,6 +33,10 @@ class PromptTest(unittest.TestCase):
         doc = Document("text", metadata={"file_name": "a.md", "h2": "12. Choosing techniques"})
         self.assertIn('<source id="1" file="a.md" section="Choosing techniques">', format_context([doc]))
 
+    def test_section_number_is_not_in_the_text(self):
+        doc = Document("## 12. Choosing\n1. First step", metadata={"file_name": "a.md"})
+        self.assertIn("## Choosing\n1. First step", format_context([doc]))
+
     def test_notes_with_braces_do_not_break_the_prompt(self):
         messages = PROMPT.format_messages(context="{not_a_variable}", question="q")
         self.assertIn("{not_a_variable}", messages[0].content)

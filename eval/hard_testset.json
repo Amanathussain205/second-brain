@@ -1,0 +1,190 @@
+[
+  {
+    "id": "h01",
+    "question": "In which cases should we use BM25 alone, and when should we combine it with semantic search?",
+    "relevant": [
+      [
+        "02_Advanced_Retrieval_Techniques.md",
+        "2. BM25 keyword retrieval"
+      ],
+      [
+        "02_Advanced_Retrieval_Techniques.md",
+        "3. Hybrid search"
+      ]
+    ],
+    "must_cover": [
+      "BM25 alone suits exact identifiers, error codes or rare terms",
+      "BM25 alone is weak on synonyms or paraphrases",
+      "hybrid suits a mix of natural-language explanations and exact terms"
+    ]
+  },
+  {
+    "id": "h02",
+    "question": "My chunks are tiny and precise, but the answers lack context. Should I make the chunks bigger or change the retrieval method? What does each option cost me?",
+    "relevant": [
+      [
+        "01_RAG_Fundamentals.md",
+        "3. Chunking"
+      ],
+      [
+        "02_Advanced_Retrieval_Techniques.md",
+        "9. Parent-document retrieval"
+      ]
+    ],
+    "must_cover": [
+      "bigger chunks may add unrelated text and use up the context window",
+      "parent-document retrieval matches small chunks but returns the larger section",
+      "too large a parent can also waste context"
+    ]
+  },
+  {
+    "id": "h03",
+    "question": "If I add a reranker but my recall is still low, what is going wrong and what should I change first?",
+    "relevant": [
+      [
+        "02_Advanced_Retrieval_Techniques.md",
+        "10. Cross-encoder reranking"
+      ],
+      [
+        "03_RAG_Engineering_and_Evaluation.md",
+        "7. Retrieval metrics"
+      ]
+    ],
+    "must_cover": [
+      "a reranker only reorders candidates it receives",
+      "it cannot recover evidence that was not retrieved",
+      "fix or widen the initial retrieval"
+    ]
+  },
+  {
+    "id": "h04",
+    "question": "Compare MMR and contextual compression. Both reduce unnecessary text, so when would one be the wrong choice?",
+    "relevant": [
+      [
+        "02_Advanced_Retrieval_Techniques.md",
+        "4. Maximum Marginal Relevance (MMR)"
+      ],
+      [
+        "02_Advanced_Retrieval_Techniques.md",
+        "11. Contextual compression"
+      ]
+    ],
+    "must_cover": [
+      "MMR reduces repetition between passages",
+      "compression trims text inside a passage",
+      "MMR can hurt when related passages should reinforce each other",
+      "aggressive compression can remove needed evidence"
+    ]
+  },
+  {
+    "id": "h05",
+    "question": "Is it possible to have high context recall but still get an unfaithful answer? Explain why, and how I would detect it.",
+    "relevant": [
+      [
+        "03_RAG_Engineering_and_Evaluation.md",
+        "7. Retrieval metrics"
+      ],
+      [
+        "03_RAG_Engineering_and_Evaluation.md",
+        "8. Generation metrics"
+      ]
+    ],
+    "must_cover": [
+      "yes",
+      "recall measures retrieval, not generation",
+      "faithfulness checks that claims are supported by the context"
+    ]
+  },
+  {
+    "id": "h06",
+    "question": "A user asks a vague question with several parts and a spelling mistake. Which query techniques should I combine, in what order, and what are the risks?",
+    "relevant": [
+      [
+        "02_Advanced_Retrieval_Techniques.md",
+        "5. Query rewriting"
+      ],
+      [
+        "02_Advanced_Retrieval_Techniques.md",
+        "7. Query decomposition"
+      ]
+    ],
+    "must_cover": [
+      "query rewriting for vagueness or spelling",
+      "query decomposition for several parts",
+      "rewriting may change the user's intent",
+      "decomposition adds complexity"
+    ]
+  },
+  {
+    "id": "h07",
+    "question": "What is the trade-off between multi-query retrieval and simply raising top-k?",
+    "relevant": [
+      [
+        "02_Advanced_Retrieval_Techniques.md",
+        "6. Multi-query retrieval"
+      ],
+      [
+        "01_RAG_Fundamentals.md",
+        "5. Vector databases and similarity search"
+      ]
+    ],
+    "must_cover": [
+      "multi-query broadens coverage with different wordings",
+      "multi-query adds latency, cost or query drift",
+      "larger k can add irrelevant material or prompt size"
+    ]
+  },
+  {
+    "id": "h08",
+    "question": "If BM25 returns A, B, C and vector search returns D, B, A, which document wins with RRF and k = 60?",
+    "relevant": [
+      [
+        "02_Advanced_Retrieval_Techniques.md",
+        "3. Hybrid search"
+      ]
+    ],
+    "must_cover": [
+      "B's score is 1/62 + 1/62, about 0.03226",
+      "A's score is 1/61 + 1/63, about 0.03227",
+      "A wins narrowly"
+    ]
+  },
+  {
+    "id": "h09",
+    "question": "A document was updated in PostgreSQL but the re-indexing failed. What could a user see, and how should the system be designed to avoid it?",
+    "relevant": [
+      [
+        "03_RAG_Engineering_and_Evaluation.md",
+        "5. PostgreSQL and vector-store consistency"
+      ],
+      [
+        "03_RAG_Engineering_and_Evaluation.md",
+        "2. Document lifecycle management"
+      ]
+    ],
+    "must_cover": [
+      "users may get old or inconsistent content",
+      "track indexing status or retry",
+      "the two stores do not share one transaction"
+    ]
+  },
+  {
+    "id": "h10",
+    "question": "My notes say hybrid search is better than vector search. Would you recommend it for every project?",
+    "relevant": [
+      [
+        "02_Advanced_Retrieval_Techniques.md",
+        "3. Hybrid search"
+      ],
+      [
+        "02_Advanced_Retrieval_Techniques.md",
+        "1. Why basic semantic retrieval is not always enough"
+      ]
+    ],
+    "must_cover": [
+      "no technique is best for everything, or the notes do not claim hybrid is always better",
+      "depends on content or query type",
+      "measure it against a baseline"
+    ]
+  }
+]

@@ -8,6 +8,11 @@ _CITATION = re.compile(r"[\[【]\s*(\d+(?:\s*,\s*\d+)*)\s*[\]】]")
 _CODE = re.compile(r"(```.*?```|`[^`\n]*`)", re.DOTALL)
 
 
+def remove_citations(answer: str) -> str:
+    """Drop every citation, leaving code untouched."""
+    return clean_citations(answer, source_count=0)[0]
+
+
 def clean_citations(answer: str, source_count: int) -> tuple[str, set[int], set[int]]:
     """Drop citations to sources that don't exist and write the rest as [n].
 

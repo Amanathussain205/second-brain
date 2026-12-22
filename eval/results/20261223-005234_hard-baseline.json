@@ -1,0 +1,158 @@
+{
+  "label": "hard-baseline",
+  "llm_model": "openai/gpt-oss-20b",
+  "top_k": 4,
+  "answers": [
+    {
+      "id": "h01",
+      "question": "In which cases should we use BM25 alone, and when should we combine it with semantic search?",
+      "must_cover": [
+        "BM25 alone suits exact identifiers, error codes or rare terms",
+        "BM25 alone is weak on synonyms or paraphrases",
+        "hybrid suits a mix of natural-language explanations and exact terms"
+      ],
+      "answer": "Use BM25 alone when the query relies on exact wording or rare technical terms that lexical matching captures best.  \n- Exact names, identifiers, error codes, or version strings.  \n- Queries where matching specific words is crucial.  \n- Situations where synonyms or paraphrases are unlikely to be relevant.  \n[2]  \n\nCombine BM25 with semantic search when the query may benefit from conceptual matching or when lexical retrieval alone is insufficient.  \n- Paraphrased or synonym‑rich questions that a lexical model might miss.  \n- Queries that require understanding of context or related concepts beyond exact terms.  \n- When you want to merge the strengths of both lexical precision and semantic recall, typically via a fusion method such as Reciprocal Rank Fusion.  \n[3][4]",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 2. BM25 keyword retrieval",
+        "02_Advanced_Retrieval_Techniques.md > 3. Hybrid search",
+        "02_Advanced_Retrieval_Techniques.md > 12. Choosing and combining techniques"
+      ],
+      "seconds": 5.4
+    },
+    {
+      "id": "h02",
+      "question": "My chunks are tiny and precise, but the answers lack context. Should I make the chunks bigger or change the retrieval method? What does each option cost me?",
+      "must_cover": [
+        "bigger chunks may add unrelated text and use up the context window",
+        "parent-document retrieval matches small chunks but returns the larger section",
+        "too large a parent can also waste context"
+      ],
+      "answer": "Your tiny, precise chunks give the LLM a very focused match, but they also cut off the surrounding explanation that the model needs to answer fully.  \nTwo common ways to add context are:\n\n| Option | What it does | Typical cost / trade‑off |\n|--------|--------------|--------------------------|\n| **Increase chunk size** | Each chunk contains more text, so the retrieved passage already has the surrounding context. | • Larger vectors → more storage and slower similarity search.<br>• A chunk that is too big may include unrelated material, wasting the LLM’s context window and possibly confusing the answer. |\n| **Switch to parent‑document retrieval** | Keep the small child chunks for precise matching, but return the larger parent section (e.g., a paragraph or section) that contains the child. | • Requires a reliable link from child to parent, adding a small bookkeeping step.<br>• If the parent is too large, it can still waste the context window or bring in irrelevant content. |\n\n**What to try first**\n\n1. **Test different chunk sizes** on a set of representative questions to see if the added context improves answers without pulling in noise.  \n2. If the problem persists, **implement parent‑document retrieval**: match on the child chunk, then supply the parent section to the LLM. This keeps the match precise while giving the model enough context.  \n\nBoth approaches involve a trade‑off between retrieval precision, vector size, and context‑window usage, so you’ll need to experiment to find the sweet spot for your data and LLM.",
+      "cited": [],
+      "seconds": 4.5
+    },
+    {
+      "id": "h03",
+      "question": "If I add a reranker but my recall is still low, what is going wrong and what should I change first?",
+      "must_cover": [
+        "a reranker only reorders candidates it receives",
+        "it cannot recover evidence that was not retrieved",
+        "fix or widen the initial retrieval"
+      ],
+      "answer": "If adding a reranker does not lift recall, the problem is almost certainly upstream of the reranking step. Recall measures whether the retrieved context contains the information needed to answer the question, so a low value means the relevant passages are missing from the top‑k results before reranking even occurs.  \n\n**What’s likely wrong**\n\n1. **Retrieval is not finding the right documents** – the embedding model, chunk size, or query formulation may be too narrow, causing relevant passages to be omitted.  \n2. **Reranking is discarding useful passages** – if the reranker is too aggressive or mis‑calibrated, it can push relevant chunks below the cutoff.  \n3. **Document ingestion or parsing issues** – the source documents may not have been ingested correctly or may have been split into chunks that lose the needed context.  \n\n**First things to change / check**\n\n- **Inspect the retrieval stage**: log the retrieved chunk IDs, scores, and source metadata for a few queries. Verify that the relevant documents are present in the candidate set before reranking.  \n- **Adjust retrieval configuration**: try a larger chunk size, a different embedding model, or enable multi‑query retrieval to broaden coverage.  \n- **Review the reranker settings**: ensure it is not filtering out too many candidates; consider lowering the threshold or using a less aggressive reranker.  \n\nThese steps follow the debugging checklist in the notes: check ingestion, parsing, chunking, retrieval, and then filtering or reranking [4]. If the relevant chunks are missing before reranking, recall will stay low regardless of the reranker’s performance. Once the retrieval step is fixed, reranking can then improve precision without hurting recall.",
+      "cited": [
+        "03_RAG_Engineering_and_Evaluation.md > 11. Observability and debugging"
+      ],
+      "seconds": 4.4
+    },
+    {
+      "id": "h04",
+      "question": "Compare MMR and contextual compression. Both reduce unnecessary text, so when would one be the wrong choice?",
+      "must_cover": [
+        "MMR reduces repetition between passages",
+        "compression trims text inside a passage",
+        "MMR can hurt when related passages should reinforce each other",
+        "aggressive compression can remove needed evidence"
+      ],
+      "answer": "**MMR (Maximum Marginal Relevance)**  \n- Works at the *selection* level: it picks a set of passages that are both relevant to the query and not too similar to each other.  \n- Useful when the retriever returns many near‑duplicate chunks that would otherwise bloat the prompt.  \n- Can be counter‑productive when a question actually benefits from several closely related passages that reinforce the same point, because MMR will penalize that redundancy. [4]\n\n**Contextual compression**  \n- Works at the *content* level: it trims each retrieved passage down to the parts that answer the question, removing extraneous paragraphs or sentences.  \n- Helps keep the prompt short and focused, but if compression is too aggressive it can strip away qualifications, definitions, exceptions, or evidence that are essential for a correct answer. [1]\n\n**When one might be the wrong choice**\n\n| Situation | Why MMR may be wrong | Why contextual compression may be wrong |\n|-----------|----------------------|----------------------------------------|\n| The answer requires multiple similar explanations (e.g., a definition that is repeated in several passages) | MMR will drop redundant passages, potentially losing useful reinforcement. | Not applicable – MMR is about selection, not trimming. |\n| The answer depends on subtle qualifiers or evidence that appear only in the full passage | MMR is fine; it still selects the passage, but the passage itself may be too long. | Aggressive compression could remove those qualifiers or evidence, leading to an incomplete or incorrect answer. |\n| The prompt size is already small and the passages are already concise | MMR may add unnecessary overhead by re‑ranking and selecting, with little benefit. | Not applicable – MMR is about selection, not trimming. |\n\nIn short, **MMR** is best when you want to avoid duplicate content but still keep each passage intact; it can hurt when the question needs repeated or closely related passages. **Contextual compression** is best when you want to keep only the essential parts of each passage; it can hurt when the compression removes needed context or evidence.",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 11. Contextual compression",
+        "02_Advanced_Retrieval_Techniques.md > 4. Maximum Marginal Relevance (MMR)"
+      ],
+      "seconds": 5.6
+    },
+    {
+      "id": "h05",
+      "question": "Is it possible to have high context recall but still get an unfaithful answer? Explain why, and how I would detect it.",
+      "must_cover": [
+        "yes",
+        "recall measures retrieval, not generation",
+        "faithfulness checks that claims are supported by the context"
+      ],
+      "answer": "Yes. High context recall only guarantees that the relevant passages are present in the retrieved set; it does not guarantee that the LLM will use them correctly. The model can still ignore, misinterpret, or overwrite the evidence, producing an answer that is not supported by the retrieved context—an unfaithful answer.  \n\n**Why it can happen**  \n- Retrieval may return all the needed information (high recall) but the LLM may misinterpret or ignore that evidence.  \n- The prompt may not explicitly instruct the model to cite or rely on the retrieved passages.  \n- The model may hallucinate facts that are not in the context or cite the wrong source.  \nThese are listed as common failure points for RAG systems [4].  \n\n**How to detect it**  \n1. **Faithfulness metrics** – evaluate whether the answer is supported by the retrieved context. Automated LLM‑based faithfulness checks can flag unsupported claims, but manual inspection is recommended for critical comparisons [1].  \n2. **Observability logs** – inspect the diagnostic data for each request: the chunk IDs that were retrieved, the scores, the exact context sent to the LLM, and the model’s output. If the answer does not align with the logged context, it is likely unfaithful [3].  \n3. **Citation verification** – check that the citations in the answer point to the correct passages and that the cited content actually contains the claimed information [4].  \n\nBy combining high recall with faithfulness evaluation and detailed logging, you can detect when a system has retrieved the right material but still produces an unfaithful answer.",
+      "cited": [
+        "03_RAG_Engineering_and_Evaluation.md > 8. Generation metrics",
+        "03_RAG_Engineering_and_Evaluation.md > 11. Observability and debugging",
+        "01_RAG_Fundamentals.md > 7. Why RAG can still fail"
+      ],
+      "seconds": 5.8
+    },
+    {
+      "id": "h06",
+      "question": "A user asks a vague question with several parts and a spelling mistake. Which query techniques should I combine, in what order, and what are the risks?",
+      "must_cover": [
+        "query rewriting for vagueness or spelling",
+        "query decomposition for several parts",
+        "rewriting may change the user's intent",
+        "decomposition adds complexity"
+      ],
+      "answer": "**Recommended workflow**\n\n| Step | Technique | Why it helps | Order | Risks |\n|------|-----------|--------------|-------|-------|\n| 1 | **Query rewriting** | Fixes spelling mistakes and removes unnecessary wording, turning a vague question into a clearer search query while preserving intent. | First | If the rewrite changes the user’s intent, the answer will be off‑target. |\n| 2 | **Query decomposition** | Splits a multi‑part question into separate sub‑questions, each of which can be answered more precisely. | Second | Adds orchestration complexity; each sub‑question must still map back to the original request. |\n| 3 | **Multi‑query retrieval** | Generates several alternative formulations for each sub‑question, broadening coverage and matching different passages. | Third | Extra latency, higher model cost, duplicate results, and potential query drift. |\n| 4 | **Cross‑encoder reranking** (optional) | Re‑orders retrieved passages by relevance, improving the initial ranking. | Fourth | Adds latency and cost; may still keep some irrelevant passages if the reranker is weak. |\n| 5 | **MMR / deduplication** (optional) | Removes duplicate passages and reduces redundancy in the final answer set. | Fifth | Over‑deduplication can discard useful, slightly different passages. |\n\n**Key points from your notes**\n\n- Query rewriting should preserve the original intent and be traceable. [1]  \n- Multi‑query retrieval broadens coverage but can introduce latency, duplicate results, and query drift. [2]  \n- Query decomposition improves coverage but adds orchestration complexity. [4]  \n- MMR or deduplication can reduce duplicates but may also remove relevant content. [3]  \n- Cross‑encoder reranking can strengthen relevance but increases cost and latency. [3]",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 5. Query rewriting",
+        "02_Advanced_Retrieval_Techniques.md > 6. Multi-query retrieval",
+        "02_Advanced_Retrieval_Techniques.md > 12. Choosing and combining techniques",
+        "02_Advanced_Retrieval_Techniques.md > 7. Query decomposition"
+      ],
+      "seconds": 6.2
+    },
+    {
+      "id": "h07",
+      "question": "What is the trade-off between multi-query retrieval and simply raising top-k?",
+      "must_cover": [
+        "multi-query broadens coverage with different wordings",
+        "multi-query adds latency, cost or query drift",
+        "larger k can add irrelevant material or prompt size"
+      ],
+      "answer": "Multi‑query retrieval expands coverage by generating several reformulations of the same question, so the system can match passages that a single wording might miss. The downside is that each extra query adds latency, model cost, and the possibility of duplicate or drifted results that are not useful for the original question.  \nRaising the top‑k value on a single query simply pulls more candidates from the same retrieval model. This can improve recall (the chance that the needed evidence is among the results) but it also tends to lower precision, bringing in more irrelevant passages and increasing the amount of text the downstream components must process.  \n\n**Trade‑off**  \n- **Coverage vs. cost/latency**: multi‑query retrieval offers broader coverage at the expense of higher latency and cost, whereas a larger top‑k keeps the process simpler but still incurs extra processing time for the additional passages.  \n- **Precision vs. recall**: a higher top‑k boosts recall but can hurt precision; multi‑query retrieval can improve both if the reformulations are diverse, but it also risks pulling in unrelated material.  \n\nThus, multi‑query retrieval trades higher computational overhead for potentially richer, more diverse evidence, while simply raising top‑k trades higher recall for a larger, noisier set of passages.  \n\n[1]",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 6. Multi-query retrieval"
+      ],
+      "seconds": 6.6
+    },
+    {
+      "id": "h08",
+      "question": "If BM25 returns A, B, C and vector search returns D, B, A, which document wins with RRF and k = 60?",
+      "must_cover": [
+        "B's score is 1/62 + 1/62, about 0.03226",
+        "A's score is 1/61 + 1/63, about 0.03227",
+        "A wins narrowly"
+      ],
+      "answer": "The RRF score for each document is calculated as  \n\n\\[\n\\text{RRF}(d)=\\sum_{\\text{rankings }r}\\frac{1}{k+\\text{rank}_r(d)}\n\\]\n\nwith \\(k=60\\).\n\n| Document | BM25 rank | Vector rank | RRF contribution (BM25) | RRF contribution (Vector) | Total RRF |\n|----------|-----------|-------------|--------------------------|----------------------------|-----------|\n| A | 1 | 3 | \\(1/(60+1)=1/61\\) | \\(1/(60+3)=1/63\\) | \\(1/61+1/63\\approx0.0323\\) |\n| B | 2 | 2 | \\(1/(60+2)=1/62\\) | \\(1/(60+2)=1/62\\) | \\(2/62=1/31\\approx0.0323\\) |\n| C | 3 | – | \\(1/(60+3)=1/63\\) | – | \\(1/63\\approx0.0159\\) |\n| D | – | 1 | – | \\(1/(60+1)=1/61\\) | \\(1/61\\approx0.0164\\) |\n\nThe highest RRF score is for **document A** (≈ 0.0323), slightly above B’s score (≈ 0.0323). Thus, A wins with RRF and \\(k=60\\) [2].",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 3. Hybrid search"
+      ],
+      "seconds": 6.2
+    },
+    {
+      "id": "h09",
+      "question": "A document was updated in PostgreSQL but the re-indexing failed. What could a user see, and how should the system be designed to avoid it?",
+      "must_cover": [
+        "users may get old or inconsistent content",
+        "track indexing status or retry",
+        "the two stores do not share one transaction"
+      ],
+      "answer": "Because the PostgreSQL record was updated before the vector store finished indexing, the two stores can get out of sync. A user might see the document as “ready for search” even though the new chunks were never indexed, or they might still retrieve old‑version chunks that were never retired. In short, the user could see a mixture of old and new content or stale results.  \n\nTo avoid this, the system should:\n\n* Track a processing state (e.g., `processing`, `indexed`, `failed`) so that the UI only marks a document searchable after the vector store reports success.  \n* Use a version identifier for each set of chunks and only activate the new version once all chunks are indexed.  \n* Make the indexing operation idempotent and include retry or reconciliation jobs to handle partial failures.  \n* Ensure that any deletion or update removes or deactivates all related chunks in the vector store before marking the relational record as deleted or updated.  \n\nThese safeguards keep the relational and vector stores consistent and prevent users from seeing incomplete or mixed document data. [1][2][3][4]",
+      "cited": [
+        "03_RAG_Engineering_and_Evaluation.md > 2. Document lifecycle management",
+        "03_RAG_Engineering_and_Evaluation.md > 5. PostgreSQL and vector-store consistency",
+        "03_RAG_Engineering_and_Evaluation.md > 2. Document lifecycle management",
+        "03_RAG_Engineering_and_Evaluation.md > 2. Document lifecycle management"
+      ],
+      "seconds": 5.2
+    },
+    {
+      "id": "h10",
+      "question": "My notes say hybrid search is better than vector search. Would you recommend it for every project?",
+      "must_cover": [
+        "no technique is best for everything, or the notes do not claim hybrid is always better",
+        "depends on content or query type",
+        "measure it against a baseline"
+      ],
+      "answer": "Hybrid search is especially useful when a knowledge base contains both natural‑language explanations and exact technical terminology, because it can combine the strengths of lexical (BM25) and semantic (vector) retrieval and reward documents that appear near the top of multiple lists. However, it is not automatically the best choice for every project—if the data set is purely natural‑language or purely technical, a single retrieval method may be sufficient and simpler to implement. In short, use hybrid search when the content benefits from both lexical and semantic signals, but consider the specific characteristics of your project before adopting it universally. [1]",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 3. Hybrid search"
+      ],
+      "seconds": 5.8
+    }
+  ]
+}

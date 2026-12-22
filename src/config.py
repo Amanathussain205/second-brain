@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     # --- Paths ---
     raw_data_dir: Path = PROJECT_ROOT / "data" / "raw"
     chroma_dir: Path = PROJECT_ROOT / "data" / "chroma"
+    chat_file: Path = PROJECT_ROOT / "data" / "chat_history.json"
 
     # --- Uploads ---
     max_upload_mb: int = 10  # keep in step with maxUploadSize in .streamlit/config.toml
@@ -41,7 +42,7 @@ class Settings(BaseSettings):
     collection_name: str = "second_brain"
 
     # --- Retrieval (Phase 3) ---
-    top_k: int = 4  # how many chunks the retriever returns per question
+    top_k: int = 6  # how many chunks the retriever returns per question
     retrieval_mode: Literal["vector", "hybrid"] = "hybrid"
     hybrid_candidates: int = 20  # chunks taken from each search before merging
     rrf_k: int = 60  # rank fusion constant; higher = less weight on the very top ranks
@@ -52,11 +53,17 @@ class Settings(BaseSettings):
     reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
     reranker_revision: str = "a09144355adeed5f58c8ed011d209bf8ee5a1fec"  # exact version, for repeatable results
 
+    # --- Chat memory ---
+    memory_max_chars: int = 5000  # recent chat sent with each question (about 1,250 tokens)
+    max_context_chunks: int = 8  # most passages sent to the LLM when a follow-up reuses old ones
+
     # --- Generation (Phase 3) ---
     # SecretStr hides the key when printed: str(settings.groq_api_key) -> '**********'
     groq_api_key: SecretStr | None = None
-    llm_model: str = "openai/gpt-oss-20b"
+    llm_model: str = "openai/gpt-oss-120b"
+    llm_fallback_model: str | None = "openai/gpt-oss-20b"  # used when llm_model hits its usage limit
     llm_temperature: float = 0.0  # 0 = most deterministic, best for factual answers
+    llm_max_tokens: int = 2000  # stops a runaway answer from using up the whole limit
 
 
 settings = Settings()

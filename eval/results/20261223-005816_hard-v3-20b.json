@@ -1,0 +1,70 @@
+{
+  "label": "hard-v3-20b",
+  "llm_model": "openai/gpt-oss-20b",
+  "top_k": 6,
+  "answers": [
+    {
+      "id": "h02",
+      "question": "My chunks are tiny and precise, but the answers lack context. Should I make the chunks bigger or change the retrieval method? What does each option cost me?",
+      "must_cover": [
+        "bigger chunks may add unrelated text and use up the context window",
+        "parent-document retrieval matches small chunks but returns the larger section",
+        "too large a parent can also waste context"
+      ],
+      "answer": "Make the chunks larger or switch to a parent‑document retrieval strategy—each has trade‑offs.\n\n**Bigger chunks**  \n- Larger chunks give the LLM more surrounding text, so answers can include context that tiny chunks miss.  \n- They risk pulling in unrelated material, which can dilute the answer and waste the model’s context window.  \n- Indexing larger chunks increases vector size and can slow retrieval because each query must compare against fewer, but larger, vectors.  \n- The LLM may consume more tokens per answer, raising cost and latency.  \n[3]\n\n**Parent‑document retrieval**  \n- Keep the precise, small child chunks for exact matching, but return the parent section (the larger context) to the LLM.  \n- This preserves the benefits of fine‑grained retrieval while still giving enough context for the model.  \n- It requires a reliable link between child and parent, adding a small implementation overhead.  \n- If the parent is too large, it can still waste context space or introduce noise, so the parent size must be tuned.  \n[2]\n\n**Cost comparison**  \n| Option | Retrieval cost | Context cost | Implementation effort |\n|--------|----------------|--------------|-----------------------|\n| Bigger chunks | Lower vector count, slower per‑query similarity | Higher token usage per answer | Minimal change |\n| Parent‑doc retrieval | Same vector count as small chunks, extra mapping lookup | Depends on parent size; can be tuned | Slightly higher complexity |\n\n**My reasoning:**  \nIf your answers lack context, try parent‑document retrieval first—it gives you the best of both worlds without enlarging the chunks you already use. If that still falls short, experiment with modestly larger chunks, monitoring token usage and retrieval latency.",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 9. Parent-document retrieval",
+        "01_RAG_Fundamentals.md > 3. Chunking"
+      ],
+      "seconds": 5.9
+    },
+    {
+      "id": "h03",
+      "question": "If I add a reranker but my recall is still low, what is going wrong and what should I change first?",
+      "must_cover": [
+        "a reranker only reorders candidates it receives",
+        "it cannot recover evidence that was not retrieved",
+        "fix or widen the initial retrieval"
+      ],
+      "answer": "If recall stays low after adding a reranker, the problem is almost certainly in the **initial retrieval stage**.  \nA reranker can only reorder the candidates it receives; it cannot bring back evidence that the retriever never returned.  \n\n**What’s likely wrong**\n\n- The retriever is not finding enough relevant passages.  \n  *Recall@k measures whether the relevant context is present in the top k results; a low value means many relevant passages are missing* [2].  \n- The candidate set size may be too small, or the retrieval model (BM25, vector, hybrid) is not tuned for your domain.  \n- Chunking may split relevant information across multiple small chunks, reducing the chance that any single chunk is retrieved.  \n- Query formulation may be sub‑optimal, causing the retriever to miss relevant documents.  \n\n**First changes to try**\n\n1. **Increase the number of candidates** returned before reranking (e.g., from 10 to 50 or 100).  \n2. **Improve the retrieval model**:  \n   - Switch to a better bi‑encoder or hybrid approach.  \n   - Tune hyper‑parameters (e.g., BM25 k1, b).  \n3. **Adjust chunk size** so that each chunk contains enough context for relevance scoring.  \n4. **Apply query rewriting or multi‑query retrieval** to broaden coverage and reduce query drift.  \n5. **Verify ingestion and parsing**: ensure the correct source documents are indexed and that no relevant text was lost during preprocessing.  \n\n**My reasoning:**  \nCross‑encoders reorder only the candidates they receive; they cannot recover evidence that the initial retriever missed. Therefore, low recall after adding a reranker indicates that the retrieval step is the bottleneck. Improving candidate coverage and retrieval quality is the most effective first step.",
+      "cited": [
+        "03_RAG_Engineering_and_Evaluation.md > 7. Retrieval metrics"
+      ],
+      "seconds": 5.3
+    },
+    {
+      "id": "h07",
+      "question": "What is the trade-off between multi-query retrieval and simply raising top-k?",
+      "must_cover": [
+        "multi-query broadens coverage with different wordings",
+        "multi-query adds latency, cost or query drift",
+        "larger k can add irrelevant material or prompt size"
+      ],
+      "answer": "**Direct answer**  \nRaising *k* gives a single query more candidates, boosting recall but often hurting precision and adding cost.  \nMulti‑query retrieval expands coverage by generating alternative formulations, which can improve recall and reduce query drift, but it also incurs extra latency, duplicate results, and potential noise.\n\n**Reasons**  \n\n- **Coverage vs. noise**  \n  - Raising *k* pulls more passages from the same retrieval model; irrelevant ones may appear, lowering context precision. [3]  \n  - Multi‑query retrieval creates diverse queries that can match different passages, broadening coverage and reducing the chance of missing relevant content. [1]  \n\n- **Precision & redundancy**  \n  - Larger *k* increases the chance of retrieving duplicate or near‑duplicate chunks, which can clutter the answer. [1]  \n  - Multi‑query retrieval can be combined with diversity techniques (e.g., MMR) to penalize redundancy, but the base method still risks duplicates. [2]  \n\n- **Latency & cost**  \n  - Raising *k* requires only one search pass, so latency grows linearly with *k* but remains a single model call.  \n  - Multi‑query retrieval runs several queries, adding latency and model cost, and may produce duplicate results that need deduplication. [1]  \n\n- **Query drift**  \n  - A single, larger *k* keeps the original query intent intact.  \n  - Generated queries can drift from the user’s intent, retrieving tangentially related passages. [1]  \n\n**Trade‑off summary**  \nUse a higher *k* when you need a quick, cost‑efficient recall boost and can tolerate some irrelevant passages.  \nOpt for multi‑query retrieval when the question is ambiguous or likely to miss relevant material with a single formulation, and when you can afford the extra latency and duplicate‑removal overhead.",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 6. Multi-query retrieval",
+        "02_Advanced_Retrieval_Techniques.md > 4. Maximum Marginal Relevance (MMR)",
+        "03_RAG_Engineering_and_Evaluation.md > 7. Retrieval metrics"
+      ],
+      "seconds": 6.0
+    },
+    {
+      "id": "h10",
+      "question": "My notes say hybrid search is better than vector search. Would you recommend it for every project?",
+      "must_cover": [
+        "no technique is best for everything, or the notes do not claim hybrid is always better",
+        "depends on content or query type",
+        "measure it against a baseline"
+      ],
+      "answer": "No – hybrid search is not a one‑size‑fits‑all solution.  \n\n**My reasoning:**  \n- Hybrid search merges lexical (BM25) and semantic (vector) retrieval, which can improve recall when a knowledge base contains both natural‑language explanations and exact technical terms. [1][2]  \n- It adds orchestration complexity: you must run two retrievers, merge and rank candidates, and often normalize scores, which increases latency and engineering effort. [2]  \n- A hybrid approach cannot recover evidence that the initial retrievers missed; it only reorders what they return. [3]  \n- If your data is largely semantic (e.g., embeddings capture most distinctions) or largely lexical (simple keyword matching suffices), a single retrieval method may be more efficient and cost‑effective. [5]  \n- The choice depends on the failure you’re addressing, the shape of your knowledge base, latency and cost constraints, and measured retrieval quality. [6]  \n\nTherefore, use hybrid search when the benefits (higher recall for mixed‑style content) outweigh the added complexity and cost; otherwise, a single vector or BM25 retrieval may be preferable.",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 3. Hybrid search",
+        "02_Advanced_Retrieval_Techniques.md > 3. Hybrid search",
+        "02_Advanced_Retrieval_Techniques.md > 10. Cross-encoder reranking",
+        "01_RAG_Fundamentals.md > 5. Vector databases and similarity search",
+        "02_Advanced_Retrieval_Techniques.md > Key takeaway"
+      ],
+      "seconds": 6.6
+    }
+  ]
+}

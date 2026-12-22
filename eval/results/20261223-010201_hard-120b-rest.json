@@ -1,0 +1,107 @@
+{
+  "label": "hard-120b-rest",
+  "llm_model": "openai/gpt-oss-120b",
+  "top_k": 6,
+  "answers": [
+    {
+      "id": "h01",
+      "question": "In which cases should we use BM25 alone, and when should we combine it with semantic search?",
+      "must_cover": [
+        "BM25 alone suits exact identifiers, error codes or rare terms",
+        "BM25 alone is weak on synonyms or paraphrases",
+        "hybrid suits a mix of natural-language explanations and exact terms"
+      ],
+      "answer": "**Use BM25 alone when**  \n\n- The query relies on exact names, identifiers, version strings, error codes, or rare technical terms that must match word‑for‑word in the documents [2].  \n- Matching specific words is more important than capturing synonyms or paraphrases [2].  \n\n**Combine BM25 with semantic search (hybrid) when**  \n\n- The knowledge base contains both precise technical terminology **and** natural‑language explanations, so you need to capture exact matches *and* conceptually similar passages [5].  \n- The question may be phrased in different ways (paraphrased) or use synonyms that BM25 would miss, while you still want the precision of exact‑term matches [4].  \n- You want to improve recall for queries that mix exact identifiers with broader concepts (e.g., “ISO 27001 compliance steps for password recovery”) [3][5].  \n\n**My reasoning:**  \nBM25 excels at lexical matching of specific tokens, making it sufficient for queries that depend on exact strings [2]. However, when queries involve paraphrasing, synonyms, or when the corpus mixes strict technical terms with descriptive text, a hybrid approach leverages BM25’s precision and semantic search’s recall, yielding stronger overall results [3][4][5].",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 2. BM25 keyword retrieval",
+        "02_Advanced_Retrieval_Techniques.md > 3. Hybrid search",
+        "02_Advanced_Retrieval_Techniques.md > 12. Choosing and combining techniques",
+        "02_Advanced_Retrieval_Techniques.md > 3. Hybrid search"
+      ],
+      "seconds": 7.5
+    },
+    {
+      "id": "h04",
+      "question": "Compare MMR and contextual compression. Both reduce unnecessary text, so when would one be the wrong choice?",
+      "must_cover": [
+        "MMR reduces repetition between passages",
+        "compression trims text inside a passage",
+        "MMR can hurt when related passages should reinforce each other",
+        "aggressive compression can remove needed evidence"
+      ],
+      "answer": "**Direct comparison**\n\n- **MMR** selects whole retrieved chunks, balancing relevance with diversity to avoid duplicate passages [4].  \n- **Contextual compression** trims each retrieved passage to the parts that directly answer the query, removing excess text [1].\n\n**When MMR is the wrong choice**\n\n- If the main problem is *excess text inside a single passage* rather than duplicate passages, MMR will not trim the content and may return long, noisy chunks [5][4].  \n- When a question requires *complete, nuanced explanations* that span a whole paragraph, cutting the passage with compression could lose context, so MMR (which keeps the full chunk) is preferable [4][5].\n\n**When contextual compression is the wrong choice**\n\n- If the retrieved set contains many *near‑duplicate chunks*, compression will not reduce redundancy; you’ll still get multiple similar passages [5][4].  \n- When a query has *multiple distinct sub‑questions* that benefit from diverse sources, compressing each passage may remove the cues needed for MMR to select varied results, leading to a narrow answer set [5][4].\n\n**Key take‑away**\n\nChoose **MMR** when duplicate or overly similar chunks dominate the result list and you need diverse sources [4][5]. Choose **contextual compression** when individual passages are long and contain irrelevant material that can be safely removed [1][5]. Neither technique is universally best; evaluate both on a fixed baseline to see which improves your specific metric [3].",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 11. Contextual compression",
+        "02_Advanced_Retrieval_Techniques.md > 12. Choosing and combining techniques",
+        "02_Advanced_Retrieval_Techniques.md > 4. Maximum Marginal Relevance (MMR)",
+        "02_Advanced_Retrieval_Techniques.md > 12. Choosing and combining techniques"
+      ],
+      "seconds": 7.0
+    },
+    {
+      "id": "h05",
+      "question": "Is it possible to have high context recall but still get an unfaithful answer? Explain why, and how I would detect it.",
+      "must_cover": [
+        "yes",
+        "recall measures retrieval, not generation",
+        "faithfulness checks that claims are supported by the context"
+      ],
+      "answer": "Yes. High **context recall** only guarantees that the needed information is present in the retrieved passages, but it does not ensure the LLM will use that information faithfully when generating the answer[2].  \n\n**Why it can happen**  \n- The retrieval stage may retrieve all relevant chunks (high recall) yet the generation stage can misinterpret, ignore, or hallucinate beyond the evidence[4].  \n- If the prompt does not clearly instruct the model to ground its response in the retrieved context, the model may rely on its internal knowledge and produce an answer that is not supported by the retrieved text[4].  \n- Even with correct context, the model can “invent” details or combine statements incorrectly, leading to a **faithfulness** failure[1].  \n\n**How to detect it**  \n- Measure **faithfulness** against the retrieved context; a low faithfulness score despite high recall signals the problem[1].  \n- Use observability logs: verify that the retrieved chunk IDs and scores contain the needed evidence, then compare the final answer to that context manually or with automated checks[3].  \n- Follow the debugging sequence: after confirming retrieval succeeded (steps 3‑4), check whether sufficient context was passed to the model and whether the model answered faithfully (steps 6‑7)[5].  \n\nMy reasoning: because recall and faithfulness evaluate different pipeline stages, they can diverge; detecting the divergence requires both metric monitoring and inspection of the retrieval‑generation hand‑off.",
+      "cited": [
+        "03_RAG_Engineering_and_Evaluation.md > 8. Generation metrics",
+        "03_RAG_Engineering_and_Evaluation.md > 7. Retrieval metrics",
+        "03_RAG_Engineering_and_Evaluation.md > 11. Observability and debugging",
+        "01_RAG_Fundamentals.md > 7. Why RAG can still fail",
+        "03_RAG_Engineering_and_Evaluation.md > 11. Observability and debugging"
+      ],
+      "seconds": 6.5
+    },
+    {
+      "id": "h06",
+      "question": "A user asks a vague question with several parts and a spelling mistake. Which query techniques should I combine, in what order, and what are the risks?",
+      "must_cover": [
+        "query rewriting for vagueness or spelling",
+        "query decomposition for several parts",
+        "rewriting may change the user's intent",
+        "decomposition adds complexity"
+      ],
+      "answer": "**Recommended technique chain**\n\n- **1. Query rewriting** – first clean the user input (fix spelling, remove unnecessary wording) while preserving intent.  \n  *Citation: [1]*  \n\n- **2. Query decomposition** – split the clarified question into its separate sub‑questions.  \n  *Citation: [4]*  \n\n- **3. Multi‑query retrieval** – for each sub‑question generate several alternative formulations and run them in parallel, then merge/deduplicate the results.  \n  *Citation: [2]*  \n\n**Typical order**  \nMy reasoning: The rewrite step ensures that downstream components work with a clean, intent‑preserving query. Decomposition then isolates the distinct information needs, allowing multi‑query generation to broaden coverage for each part. Running multi‑query retrieval after decomposition avoids mixing results from unrelated sub‑questions.\n\n**Risks**\n\n| Risk | Why it occurs |\n|------|---------------|\n| Query drift – alternative formulations may stray from the original intent | Multi‑query generation can introduce unrelated terms *[2]* |\n| Extra latency & higher model cost – each sub‑question spawns multiple queries | Multi‑query retrieval adds processing overhead *[2]* |\n| Duplicate results – overlapping alternative queries may return the same passages | Merging/deduplication is required *[2]* |\n| Over‑rewriting – aggressive rewriting could unintentionally change the user’s intent | Rewrites must preserve intent *[1]* |\n\nApply the chain when the question is vague, multipart, and contains spelling errors; monitor latency and result relevance to mitigate the listed risks.",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 5. Query rewriting",
+        "02_Advanced_Retrieval_Techniques.md > 6. Multi-query retrieval",
+        "02_Advanced_Retrieval_Techniques.md > 7. Query decomposition"
+      ],
+      "seconds": 7.3
+    },
+    {
+      "id": "h08",
+      "question": "If BM25 returns A, B, C and vector search returns D, B, A, which document wins with RRF and k = 60?",
+      "must_cover": [
+        "B's score is 1/62 + 1/62, about 0.03226",
+        "A's score is 1/61 + 1/63, about 0.03227",
+        "A wins narrowly"
+      ],
+      "answer": "**Answer:** Document A obtains the highest RRF score and would be ranked first.\n\n**My reasoning:**  \n- The RRF score for a document *d* is `RRF(d) = Σ 1 / (k + rank_r(d))` (source [2]).  \n- Using the given rankings (BM25: A 1, B 2, C 3; vector: D 1, B 2, A 3) and *k* = 60:\n\n| Document | BM25 rank | Vector rank | RRF score |\n|----------|-----------|-------------|-----------|\n| A | 1 | 3 | 1/(60+1) + 1/(60+3) = 1/61 + 1/63 ≈ **0.03227** |\n| B | 2 | 2 | 1/(60+2) + 1/(60+2) = 2 × 1/62 ≈ **0.03226** |\n| C | 3 | – | 1/(60+3) = 1/63 ≈ 0.01587 |\n| D | – | 1 | 1/(60+1) = 1/61 ≈ 0.01639 |\n\n- A’s combined score (≈0.03227) is marginally higher than B’s (≈0.03226); C and D have lower scores. Therefore, A wins the RRF ranking.",
+      "cited": [
+        "02_Advanced_Retrieval_Techniques.md > 3. Hybrid search"
+      ],
+      "seconds": 7.6
+    },
+    {
+      "id": "h09",
+      "question": "A document was updated in PostgreSQL but the re-indexing failed. What could a user see, and how should the system be designed to avoid it?",
+      "must_cover": [
+        "users may get old or inconsistent content",
+        "track indexing status or retry",
+        "the two stores do not share one transaction"
+      ],
+      "answer": "**What a user could see**  \n- The document may appear as “updated” in the UI because the PostgreSQL record was changed, but search results still return chunks from the previous version or no chunks at all, since the new vectors were never indexed [2][3].  \n- If the system marks the document as ready for search before indexing finishes, the user could receive a mixture of old and new content, violating the requirement that users should not see incompatible versions [1][3].  \n\n**Design to avoid this**  \n- Record the document’s processing state (e.g., `uploaded → processing → indexed`) and only transition to “indexed” after all chunks are successfully stored in the vector store [1][2].  \n- Use a version identifier for each upload and associate all chunks with that version; make the new version active only after successful indexing [3].  \n- Implement idempotent indexing operations and retry mechanisms so that a crash can be safely re‑run without creating duplicate vectors [2].  \n- Run periodic reconciliation jobs that compare PostgreSQL records with vector‑store contents and flag mismatches for correction [2].  \n- If indexing fails, keep the document in a “failed” state and surface an error to the user rather than presenting incomplete results [1].  \n\nMy reasoning: By coupling the relational update with explicit processing states and versioned chunks, the system prevents users from seeing stale or mixed data when re‑indexing fails, and the safeguards (idempotency, retries, reconciliation) address the partial‑failure scenario described in the sources.",
+      "cited": [
+        "03_RAG_Engineering_and_Evaluation.md > 2. Document lifecycle management",
+        "03_RAG_Engineering_and_Evaluation.md > 5. PostgreSQL and vector-store consistency",
+        "03_RAG_Engineering_and_Evaluation.md > 2. Document lifecycle management"
+      ],
+      "seconds": 6.1
+    }
+  ]
+}

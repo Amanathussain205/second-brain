@@ -59,6 +59,14 @@ I couldn't find this in your notes.
 - **Measured retrieval quality**
   - A fixed set of 24 questions, each labelled with the sections that answer it.
   - Every run saves its scores together with the settings that produced them.
+- **Memory**
+  - Follow-ups like "explain that more" or "now as a scatter plot" use the recent chat and the passages behind the last answer.
+  - The chat is saved on your computer in `data/chat_history.json`, so it survives a restart. "Clear chat" deletes it.
+- **Harder questions**
+  - Combines and compares passages, does calculations, and questions wrong assumptions.
+  - Conclusions that aren't stated in the notes are marked "My reasoning".
+- **Charts**
+  - The LLM supplies the numbers as checked JSON, and the app draws a bar, line or scatter chart.
 - **Chat page**
   - Ask questions in the browser, and open each cited source to read the exact passage.
   - Upload, replace and remove notes from the sidebar.
@@ -88,6 +96,9 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► rera
 | `src/retrieval/hybrid.py` | BM25 index, rank fusion and the hybrid retriever |
 | `src/retrieval/reranker.py` | Cross-encoder that reorders the candidates |
 | `src/generation/rag.py` | Grounded prompt, LLM call, answer with citations |
+| `src/generation/memory.py` | Picks the recent chat and passages a follow-up needs |
+| `src/generation/chat_store.py` | Saves and loads the chat |
+| `src/generation/charts.py` | Checks chart data from the LLM |
 | `src/generation/citations.py` | Checks citations against the real sources |
 | `eval/evaluate_retrieval.py` | Scores retrieval on the test set (hit rate, recall, MRR) |
 
@@ -101,7 +112,7 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► rera
 | Vector store | Chroma (cosine distance) | Lightweight, persistent, no server needed |
 | Keyword search | `bm25s` | Small, maintained, needs only NumPy |
 | Reranking | `ms-marco-MiniLM-L-6-v2` on ONNX Runtime | 91 MB, runs on CPU without PyTorch |
-| LLM | Groq API (`openai/gpt-oss-20b` by default) | Fast hosted inference |
+| LLM | Groq API: `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` as backup | Fast hosted inference. The backup answers when the main model hits its usage limit |
 | Frontend | Streamlit | A chat page in plain Python |
 | PDF reading | `pypdf` | Small, pure Python |
 | Config | pydantic-settings | Typed, validated, `.env`-driven |
@@ -132,7 +143,7 @@ Create a `.env` file in the project root:
 ```
 GROQ_API_KEY=your_key_here
 ```
-Any setting in `src/config.py` can be overridden the same way, for example `CHUNK_SIZE=800`, `TOP_K=6`, or `LLM_MODEL=openai/gpt-oss-120b`.
+Any setting in `src/config.py` can be overridden the same way, for example `CHUNK_SIZE=800`, `TOP_K=8`, or `LLM_MODEL=openai/gpt-oss-20b`.
 `.env` is git-ignored. Never commit it.
 
 The first question also downloads the 91 MB reranking model from Hugging Face.
@@ -154,7 +165,7 @@ The first question also downloads the 91 MB reranking model from Hugging Face.
 
 You can also add notes from the chat page, which indexes them straight away. Removed notes move to `data/removed/`.
 
-The chat page has no login, so it only accepts connections from your own computer. Each question is answered on its own, without memory of earlier ones.
+The chat page has no login, so it only accepts connections from your own computer.
 
 Run every module with `python -m ...` from the project root. Running a file by its path breaks the `src` imports.
 
@@ -185,6 +196,8 @@ On a CPU, reranking adds about 0.4 seconds per question for 10 candidates and 0.
 The test set is small (24 questions over 3 documents), so one question moves hit@k by about 4 points. Treat small differences as noise.
 The questions are written for the author's own notes, which are not published. To evaluate your own documents, edit `eval/retrieval_testset.json`.
 
+**Harder questions:** `python -m eval.run_hard_questions my-label` answers 10 multi-part, comparison and calculation questions, and saves the answers next to the points each should cover. They are judged by reading, not by a score.
+
 ---
 
 ## Project structure
@@ -202,6 +215,8 @@ Second Brain/
 ├── eval/
 │   ├── retrieval_testset.json   # questions and their correct sections
 │   ├── evaluate_retrieval.py
+│   ├── hard_testset.json        # tricky questions and the points to cover
+│   ├── run_hard_questions.py
 │   └── results/                 # one JSON file per run
 ├── tests/
 ├── app.py                # Streamlit chat page
