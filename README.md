@@ -59,6 +59,8 @@ I couldn't find this in your notes.
 - **Measured retrieval quality**
   - A fixed set of 24 questions, each labelled with the sections that answer it.
   - Every run saves its scores together with the settings that produced them.
+- **Chat page**
+  - Ask questions in the browser, and open each cited source to read the exact passage.
 - **Central configuration**
   - Every tunable value (chunk size, `top_k`, models, paths) lives in one typed settings object.
   - Any value can be overridden from `.env`.
@@ -73,6 +75,7 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► rera
 
 | Module | Responsibility |
 |---|---|
+| `app.py` | Streamlit chat page |
 | `src/config.py` | Typed settings (pydantic-settings), read from `.env` |
 | `src/ingestion/loader.py` | Files → LangChain `Document`s with source metadata |
 | `src/ingestion/splitter.py` | Markdown header split, then recursive size split |
@@ -96,9 +99,10 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► rera
 | Keyword search | `bm25s` | Small, maintained, needs only NumPy |
 | Reranking | `ms-marco-MiniLM-L-6-v2` on ONNX Runtime | 91 MB, runs on CPU without PyTorch |
 | LLM | Groq API (`openai/gpt-oss-20b` by default) | Fast hosted inference |
+| Frontend | Streamlit | A chat page in plain Python |
 | Config | pydantic-settings | Typed, validated, `.env`-driven |
 
-Planned: FastAPI, PostgreSQL, Streamlit, RAGAS evaluation.
+Planned: FastAPI, PostgreSQL, RAGAS evaluation.
 
 ---
 
@@ -135,10 +139,16 @@ The first question also downloads the 91 MB reranking model from Hugging Face.
    ```
    python -m src.ingestion.store
    ```
-3. Ask a question:
+3. Open the chat page, then go to http://localhost:8501 if it doesn't open by itself:
+   ```
+   python -m streamlit run app.py
+   ```
+   Or ask from the terminal:
    ```
    python -m src.generation.rag "your question here"
    ```
+
+The chat page has no login, so it only accepts connections from your own computer. Each question is answered on its own, without memory of earlier ones.
 
 Run every module with `python -m ...` from the project root. Running a file by its path breaks the `src` imports.
 
@@ -188,6 +198,8 @@ Second Brain/
 │   ├── evaluate_retrieval.py
 │   └── results/                 # one JSON file per run
 ├── tests/
+├── app.py                # Streamlit chat page
+├── .streamlit/config.toml
 ├── requirements.txt      # pinned versions
 └── .env                  # secrets and overrides (git-ignored)
 ```
@@ -203,7 +215,9 @@ Second Brain/
   - [x] Cross-encoder reranking
   - [ ] MMR, query rewriting
 - [ ] Phase 5: FastAPI backend and PostgreSQL document management
-- [ ] Phase 6: Streamlit frontend
+- [ ] Phase 6: Streamlit frontend (in progress)
+  - [x] Chat page with sources
+  - [ ] Upload and manage documents
 - [ ] Phase 7: Answer evaluation with RAGAS (faithfulness, answer relevancy)
 - [ ] Phase 8: Hardening and deployment readiness
 

@@ -11,6 +11,7 @@ import sys
 from langchain_core.documents import Document
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.retrievers import BaseRetriever
 from langchain_groq import ChatGroq
 
 from src.config import settings
@@ -66,9 +67,12 @@ def format_context(docs: list[Document]) -> str:
     return "\n\n".join(blocks)
 
 
-def answer_question(question: str) -> dict:
-    """Run the full RAG flow and return the answer plus the sources it cites."""
-    docs = get_retriever().invoke(question)
+def answer_question(question: str, retriever: BaseRetriever | None = None) -> dict:
+    """Run the full RAG flow and return the answer plus the sources it cites.
+
+    Long-running apps should pass a retriever they keep, because creating one is slow.
+    """
+    docs = (retriever or get_retriever()).invoke(question)
     logger.info("Retrieved %d chunks", len(docs))
 
     chain = PROMPT | get_llm() | StrOutputParser()
@@ -79,7 +83,12 @@ def answer_question(question: str) -> dict:
         logger.warning("Removed citations to sources that don't exist: %s", sorted(invalid))
 
     sources = [
-        {"number": i, "file_name": d.metadata["file_name"], "section": d.metadata.get("h2", "")}
+        {
+            "number": i,
+            "file_name": d.metadata["file_name"],
+            "section": d.metadata.get("h2", ""),
+            "text": d.page_content,
+        }
         for i, d in enumerate(docs, start=1)
         if i in cited
     ]

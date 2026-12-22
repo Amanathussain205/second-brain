@@ -1,0 +1,8 @@
+[server]
+address = "localhost"  # only this computer can open the app
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"  # hide the Deploy button
