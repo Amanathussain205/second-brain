@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     hybrid_candidates: int = 20  # chunks taken from each search before merging
     rrf_k: int = 60  # rank fusion constant; higher = less weight on the very top ranks
 
+    # --- Reranking (Phase 4) ---
+    rerank: bool = True
+    rerank_candidates: int = 10  # chunks the cross-encoder rescores per question
+    reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
+    reranker_revision: str = "a09144355adeed5f58c8ed011d209bf8ee5a1fec"  # exact version, for repeatable results
+
     # --- Generation (Phase 3) ---
     # SecretStr hides the key when printed: str(settings.groq_api_key) -> '**********'
     groq_api_key: SecretStr | None = None

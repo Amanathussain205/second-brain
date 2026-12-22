@@ -47,6 +47,9 @@ I couldn't find this in your notes.
 - **Hybrid search**
   - Combines vector search (meaning) with BM25 (exact words) using Reciprocal Rank Fusion.
   - Switch back to vector-only with `RETRIEVAL_MODE=vector` in `.env`.
+- **Cross-encoder reranking**
+  - Rereads the top candidates together with the question and reorders them.
+  - Runs on the CPU through ONNX Runtime, without PyTorch. Turn it off with `RERANK=false`.
 - **Grounded answers**
   - The LLM is restricted to the retrieved sources and must cite them as `[n]`.
   - It falls back to "I couldn't find this in your notes" when the sources don't cover the question.
@@ -64,7 +67,7 @@ I couldn't find this in your notes.
 ```
 Ingestion:   data/raw/*.md ─► load ─► split (headers → size) ─► embed (Ollama) ─► Chroma (on disk)
 
-Query:       question ─► vector search + BM25 ─► rank fusion ─► top-k chunks ─► grounded prompt ─► LLM (Groq) ─► answer + sources
+Query:       question ─► vector search + BM25 ─► rank fusion ─► rerank ─► top-k chunks ─► grounded prompt ─► LLM (Groq) ─► answer + sources
 ```
 
 | Module | Responsibility |
@@ -76,6 +79,7 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► top-
 | `src/ingestion/store.py` | Chroma collection with idempotent per-file indexing |
 | `src/retrieval/retriever.py` | Returns the retriever chosen in settings |
 | `src/retrieval/hybrid.py` | BM25 index, rank fusion and the hybrid retriever |
+| `src/retrieval/reranker.py` | Cross-encoder that reorders the candidates |
 | `src/generation/rag.py` | Grounded prompt, LLM call, answer with citations |
 | `eval/evaluate_retrieval.py` | Scores retrieval on the test set (hit rate, recall, MRR) |
 
@@ -88,10 +92,11 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► top-
 | Embeddings | Ollama + `nomic-embed-text` (768-dim) | Runs locally on CPU, reads about 8k tokens |
 | Vector store | Chroma (cosine distance) | Lightweight, persistent, no server needed |
 | Keyword search | `bm25s` | Small, maintained, needs only NumPy |
+| Reranking | `ms-marco-MiniLM-L-6-v2` on ONNX Runtime | 91 MB, runs on CPU without PyTorch |
 | LLM | Groq API (`openai/gpt-oss-20b` by default) | Fast hosted inference |
 | Config | pydantic-settings | Typed, validated, `.env`-driven |
 
-Planned: cross-encoder reranking, FastAPI, PostgreSQL, Streamlit, RAGAS evaluation.
+Planned: FastAPI, PostgreSQL, Streamlit, RAGAS evaluation.
 
 ---
 
@@ -120,6 +125,8 @@ GROQ_API_KEY=your_key_here
 Any setting in `src/config.py` can be overridden the same way, for example `CHUNK_SIZE=800`, `TOP_K=6`, or `LLM_MODEL=openai/gpt-oss-120b`.
 `.env` is git-ignored. Never commit it.
 
+The first question also downloads the 91 MB reranking model from Hugging Face.
+
 ### Use
 1. Put your `.md` or `.txt` notes in `data/raw/`.
 2. Build or refresh the index. It's safe to re-run:
@@ -144,7 +151,12 @@ python -m eval.evaluate_retrieval my-label
 | Retrieval setup | hit@1 | hit@4 | hit@8 | recall@4 | MRR |
 |---|---|---|---|---|---|
 | Vector search only (baseline) | 0.667 | 0.917 | 1.000 | 0.896 | 0.782 |
-| Hybrid: vector + BM25 (current default) | 0.708 | 1.000 | 1.000 | 0.931 | 0.837 |
+| Hybrid: vector + BM25 | 0.708 | 1.000 | 1.000 | 0.931 | 0.837 |
+| Hybrid + reranking, 10 candidates (current default) | 0.875 | 1.000 | 1.000 | 0.931 | 0.931 |
+| Hybrid + reranking, 20 candidates | 0.875 | 1.000 | 1.000 | 0.951 | 0.931 |
+| Vector + reranking, 20 candidates | 0.875 | 1.000 | 1.000 | 0.951 | 0.931 |
+
+On a CPU, reranking adds about 0.4 seconds per question for 10 candidates and 0.9 seconds for 20. Hybrid search alone takes about 0.07 seconds.
 
 - **hit@k:** share of questions with at least one correct section in the top k results.
 - **recall@k:** share of each question's correct sections found in the top k, averaged.
@@ -165,7 +177,7 @@ Second Brain/
 ├── src/
 │   ├── config.py
 │   ├── ingestion/        # loader, splitter, embedder, store
-│   ├── retrieval/        # retriever, hybrid search
+│   ├── retrieval/        # retriever, hybrid search, reranker
 │   └── generation/       # RAG answer generation
 ├── eval/
 │   ├── retrieval_testset.json   # questions and their correct sections
@@ -184,7 +196,8 @@ Second Brain/
 - [ ] Phase 4: Advanced retrieval (in progress)
   - [x] Retrieval test set and baseline
   - [x] BM25 and hybrid search
-  - [ ] Reranking, MMR, query rewriting
+  - [x] Cross-encoder reranking
+  - [ ] MMR, query rewriting
 - [ ] Phase 5: FastAPI backend and PostgreSQL document management
 - [ ] Phase 6: Streamlit frontend
 - [ ] Phase 7: Answer evaluation with RAGAS (faithfulness, answer relevancy)
