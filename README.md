@@ -44,6 +44,9 @@ I couldn't find this in your notes.
 - **Idempotent indexing**
   - Every chunk has a stable ID, and each file's old chunks are replaced on re-index.
   - Re-running never duplicates chunks or leaves stale ones behind.
+- **Hybrid search**
+  - Combines vector search (meaning) with BM25 (exact words) using Reciprocal Rank Fusion.
+  - Switch back to vector-only with `RETRIEVAL_MODE=vector` in `.env`.
 - **Grounded answers**
   - The LLM is restricted to the retrieved sources and must cite them as `[n]`.
   - It falls back to "I couldn't find this in your notes" when the sources don't cover the question.
@@ -61,7 +64,7 @@ I couldn't find this in your notes.
 ```
 Ingestion:   data/raw/*.md ─► load ─► split (headers → size) ─► embed (Ollama) ─► Chroma (on disk)
 
-Query:       question ─► embed ─► retrieve top-k chunks ─► grounded prompt ─► LLM (Groq) ─► answer + sources
+Query:       question ─► vector search + BM25 ─► rank fusion ─► top-k chunks ─► grounded prompt ─► LLM (Groq) ─► answer + sources
 ```
 
 | Module | Responsibility |
@@ -71,7 +74,8 @@ Query:       question ─► embed ─► retrieve top-k chunks ─► grounded 
 | `src/ingestion/splitter.py` | Markdown header split, then recursive size split |
 | `src/ingestion/embedder.py` | Embedding model factory (Ollama `nomic-embed-text`) |
 | `src/ingestion/store.py` | Chroma collection with idempotent per-file indexing |
-| `src/retrieval/retriever.py` | Top-k similarity retriever |
+| `src/retrieval/retriever.py` | Returns the retriever chosen in settings |
+| `src/retrieval/hybrid.py` | BM25 index, rank fusion and the hybrid retriever |
 | `src/generation/rag.py` | Grounded prompt, LLM call, answer with citations |
 | `eval/evaluate_retrieval.py` | Scores retrieval on the test set (hit rate, recall, MRR) |
 
@@ -83,10 +87,11 @@ Query:       question ─► embed ─► retrieve top-k chunks ─► grounded 
 | RAG framework | LangChain (`langchain-core`) | Standard interfaces for documents, retrievers, and chains |
 | Embeddings | Ollama + `nomic-embed-text` (768-dim) | Runs locally on CPU, reads about 8k tokens |
 | Vector store | Chroma (cosine distance) | Lightweight, persistent, no server needed |
+| Keyword search | `bm25s` | Small, maintained, needs only NumPy |
 | LLM | Groq API (`openai/gpt-oss-20b` by default) | Fast hosted inference |
 | Config | pydantic-settings | Typed, validated, `.env`-driven |
 
-Planned: BM25 hybrid search, cross-encoder reranking, FastAPI, PostgreSQL, Streamlit, RAGAS evaluation.
+Planned: cross-encoder reranking, FastAPI, PostgreSQL, Streamlit, RAGAS evaluation.
 
 ---
 
@@ -139,6 +144,7 @@ python -m eval.evaluate_retrieval my-label
 | Retrieval setup | hit@1 | hit@4 | hit@8 | recall@4 | MRR |
 |---|---|---|---|---|---|
 | Vector search only (baseline) | 0.667 | 0.917 | 1.000 | 0.896 | 0.782 |
+| Hybrid: vector + BM25 (current default) | 0.708 | 1.000 | 1.000 | 0.931 | 0.837 |
 
 - **hit@k:** share of questions with at least one correct section in the top k results.
 - **recall@k:** share of each question's correct sections found in the top k, averaged.
@@ -159,7 +165,7 @@ Second Brain/
 ├── src/
 │   ├── config.py
 │   ├── ingestion/        # loader, splitter, embedder, store
-│   ├── retrieval/        # retriever
+│   ├── retrieval/        # retriever, hybrid search
 │   └── generation/       # RAG answer generation
 ├── eval/
 │   ├── retrieval_testset.json   # questions and their correct sections
@@ -177,7 +183,8 @@ Second Brain/
 - [x] Phase 3: Basic RAG pipeline (retrieve, grounded prompt, LLM, citations)
 - [ ] Phase 4: Advanced retrieval (in progress)
   - [x] Retrieval test set and baseline
-  - [ ] BM25 and hybrid search, MMR, query rewriting, reranking
+  - [x] BM25 and hybrid search
+  - [ ] Reranking, MMR, query rewriting
 - [ ] Phase 5: FastAPI backend and PostgreSQL document management
 - [ ] Phase 6: Streamlit frontend
 - [ ] Phase 7: Answer evaluation with RAGAS (faithfulness, answer relevancy)

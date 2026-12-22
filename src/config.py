@@ -6,6 +6,7 @@ paths, chunk sizes or model names. Any value can be overridden in `.env`
 """
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -37,6 +38,9 @@ class Settings(BaseSettings):
 
     # --- Retrieval (Phase 3) ---
     top_k: int = 4  # how many chunks the retriever returns per question
+    retrieval_mode: Literal["vector", "hybrid"] = "hybrid"
+    hybrid_candidates: int = 20  # chunks taken from each search before merging
+    rrf_k: int = 60  # rank fusion constant; higher = less weight on the very top ranks
 
     # --- Generation (Phase 3) ---
     # SecretStr hides the key when printed: str(settings.groq_api_key) -> '**********'
