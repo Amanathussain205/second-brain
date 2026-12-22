@@ -52,6 +52,7 @@ I couldn't find this in your notes.
   - Runs on the CPU through ONNX Runtime, without PyTorch. Turn it off with `RERANK=false`.
 - **Grounded answers**
   - The LLM is restricted to the retrieved sources and must cite them as `[n]`.
+  - Citations are checked in code, and any that point to a source that doesn't exist are removed.
   - It falls back to "I couldn't find this in your notes" when the sources don't cover the question.
 - **Prompt-injection guard**
   - Retrieved text is treated as data, never as instructions.
@@ -81,6 +82,7 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► rera
 | `src/retrieval/hybrid.py` | BM25 index, rank fusion and the hybrid retriever |
 | `src/retrieval/reranker.py` | Cross-encoder that reorders the candidates |
 | `src/generation/rag.py` | Grounded prompt, LLM call, answer with citations |
+| `src/generation/citations.py` | Checks citations against the real sources |
 | `eval/evaluate_retrieval.py` | Scores retrieval on the test set (hit rate, recall, MRR) |
 
 ## Tech stack
@@ -139,6 +141,8 @@ The first question also downloads the 91 MB reranking model from Hugging Face.
    ```
 
 Run every module with `python -m ...` from the project root. Running a file by its path breaks the `src` imports.
+
+Run the tests with `python -m unittest discover -s tests -t .`
 
 ---
 
