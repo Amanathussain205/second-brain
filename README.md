@@ -65,6 +65,11 @@ I couldn't find this in your notes.
 - **Harder questions**
   - Combines and compares passages, does calculations, and questions wrong assumptions.
   - Conclusions that aren't stated in the notes are marked "My reasoning".
+- **Planning and calculations**
+  - Combines facts from a document with what you type, e.g. "what grades do I need for a final CGPA of 3.4?", and states its assumptions.
+- **Whole-document summaries**
+  - "Summarize my thesis" or "summarize all my notes" reads the whole text, not only the best-matching passages.
+  - Long documents are read in parts within Groq's free limits. Up to about 100 pages are read in full. Beyond that, the answer says how much was read.
 - **Charts**
   - The LLM supplies the numbers as checked JSON, and the app draws a bar, line or scatter chart.
 - **Chat page**
@@ -88,6 +93,7 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► rera
 | `app.py` | Streamlit chat page |
 | `src/config.py` | Typed settings (pydantic-settings), read from `.env` |
 | `src/ingestion/loader.py` | Files → LangChain `Document`s with source metadata |
+| `src/ingestion/docx_reader.py` | Word files → Markdown text, with headings and tables |
 | `src/ingestion/splitter.py` | Markdown header split, then recursive size split |
 | `src/ingestion/embedder.py` | Embedding model factory (Ollama `nomic-embed-text`) |
 | `src/ingestion/store.py` | Chroma collection with idempotent per-file indexing |
@@ -96,6 +102,8 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► rera
 | `src/retrieval/hybrid.py` | BM25 index, rank fusion and the hybrid retriever |
 | `src/retrieval/reranker.py` | Cross-encoder that reorders the candidates |
 | `src/generation/rag.py` | Grounded prompt, LLM call, answer with citations |
+| `src/generation/summary.py` | Reads whole documents for summaries |
+| `src/generation/llm.py` | Creates the chat models and handles usage limits |
 | `src/generation/memory.py` | Picks the recent chat and passages a follow-up needs |
 | `src/generation/chat_store.py` | Saves and loads the chat |
 | `src/generation/charts.py` | Checks chart data from the LLM |
@@ -115,6 +123,7 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► rera
 | LLM | Groq API: `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` as backup | Fast hosted inference. The backup answers when the main model hits its usage limit |
 | Frontend | Streamlit | A chat page in plain Python |
 | PDF reading | `pypdf` | Small, pure Python |
+| Word reading | Python standard library | A `.docx` is zipped XML, so no package is needed |
 | Config | pydantic-settings | Typed, validated, `.env`-driven |
 
 Planned: FastAPI, PostgreSQL, RAGAS evaluation.
@@ -149,7 +158,7 @@ Any setting in `src/config.py` can be overridden the same way, for example `CHUN
 The first question also downloads the 91 MB reranking model from Hugging Face.
 
 ### Use
-1. Put your `.md`, `.txt` or `.pdf` files in `data/raw/`.
+1. Put your `.md`, `.txt`, `.pdf` or `.docx` files in `data/raw/`.
 2. Build or refresh the index. It's safe to re-run:
    ```
    python -m src.ingestion.store
@@ -238,7 +247,7 @@ Second Brain/
 - [ ] Phase 5: FastAPI backend and PostgreSQL document management
 - [ ] Phase 6: Streamlit frontend (in progress)
   - [x] Chat page with sources
-  - [x] Upload and remove `.md`, `.txt` and `.pdf` files
+  - [x] Upload and remove `.md`, `.txt`, `.pdf` and `.docx` files
 - [ ] Phase 7: Answer evaluation with RAGAS (faithfulness, answer relevancy)
 - [ ] Phase 8: Hardening and deployment readiness
 
