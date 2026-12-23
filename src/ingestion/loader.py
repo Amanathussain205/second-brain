@@ -8,12 +8,10 @@ from pypdf import PdfReader
 from pypdf.errors import DependencyError, FileNotDecryptedError, PyPdfError, WrongPasswordError
 
 from src.config import settings
+from src.ingestion.docx_reader import read_docx_text
+from src.ingestion.errors import DocumentError
 
 logger = logging.getLogger(__name__)
-
-
-class DocumentError(ValueError):
-    """The document can't be used. The message is written for the user."""
 
 
 def read_text_file(path: Path) -> list[Document]:
@@ -45,11 +43,17 @@ def read_pdf_file(path: Path) -> list[Document]:
     return docs
 
 
-# File extension -> reader function. Adding DOCX later = one new line here.
+def read_docx_file(path: Path) -> list[Document]:
+    """Read a Word file as one Document, with its headings as Markdown headings."""
+    return [Document(page_content=read_docx_text(path))]
+
+
+# File extension -> reader function.
 LOADERS = {
     ".md": read_text_file,
     ".txt": read_text_file,
     ".pdf": read_pdf_file,
+    ".docx": read_docx_file,
 }
 
 

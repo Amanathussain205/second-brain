@@ -1,7 +1,7 @@
 """Step 2 of ingestion: split loaded Documents into retrieval-sized chunks.
 
 Two passes:
-1. Markdown files are cut at their # / ## / ### headings, so each piece is one
+1. Markdown and Word files are cut at their # / ## / ### headings, so each piece is one
    section and remembers which section it came from (in metadata).
 2. Any piece still longer than chunk_size is cut again by size.
 """
@@ -46,7 +46,7 @@ def split_documents(docs: list[Document]) -> list[Document]:
     chunks: list[Document] = []
     chunks_per_file: Counter[str] = Counter()  # a PDF is several Documents, one per page
     for doc in docs:
-        sections = split_by_headers(doc) if doc.metadata.get("file_type") == "md" else [doc]
+        sections = split_by_headers(doc) if doc.metadata.get("file_type") in ("md", "docx") else [doc]
         doc_chunks = size_splitter.split_documents(sections)
 
         # Position of each chunk inside its file: needed for stable IDs in step 4.
