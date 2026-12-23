@@ -42,5 +42,11 @@ class PromptTest(unittest.TestCase):
         self.assertIn("{not_a_variable}", messages[0].content)
 
 
+class CitationRangeTest(unittest.TestCase):
+    def test_ranges_become_single_citations(self):
+        self.assertEqual(clean_citations("A [2-4]. B [1, 3\u20114].", 4), ("A [2][3][4]. B [1][3][4].", {1, 2, 3, 4}, set()))
+        self.assertEqual(clean_citations("A [3-5].", 4)[1:], ({3, 4}, {5}))
+
+
 if __name__ == "__main__":
     unittest.main()

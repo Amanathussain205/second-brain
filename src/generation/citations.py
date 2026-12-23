@@ -2,10 +2,20 @@
 
 import re
 
-# Matches [2], [1, 3] and the 【2】 style that some models use.
-_CITATION = re.compile(r"[\[【]\s*(\d+(?:\s*,\s*\d+)*)\s*[\]】]")
+# Matches [2], [1, 3], [4-6] and the 【2】 style that some models use.
+_NUMBERS = r"\d{1,4}(?:\s*[-\u2010-\u2013]\s*\d{1,4})?"
+_CITATION = re.compile(rf"[\[【]\s*({_NUMBERS}(?:\s*,\s*{_NUMBERS})*)\s*[\]】]")
 # Code can contain things like items[0], which are not citations.
 _CODE = re.compile(r"(```.*?```|`[^`\n]*`)", re.DOTALL)
+
+
+def _expand(text: str) -> list[int]:
+    """"1, 4-6" -> [1, 4, 5, 6]"""
+    numbers = []
+    for item in text.split(","):
+        ends = [int(n) for n in re.findall(r"\d+", item)]
+        numbers += range(ends[0], ends[-1] + 1) if ends[0] <= ends[-1] else ends
+    return numbers
 
 
 def remove_citations(answer: str) -> str:
@@ -22,7 +32,7 @@ def clean_citations(answer: str, source_count: int) -> tuple[str, set[int], set[
     invalid: set[int] = set()
 
     def fix(match: re.Match) -> str:
-        numbers = [int(n) for n in match.group(1).split(",")]
+        numbers = _expand(match.group(1))
         kept = [n for n in numbers if 1 <= n <= source_count]
         valid.update(kept)
         invalid.update(set(numbers) - set(kept))

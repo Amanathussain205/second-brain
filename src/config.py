@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     raw_data_dir: Path = PROJECT_ROOT / "data" / "raw"
     chroma_dir: Path = PROJECT_ROOT / "data" / "chroma"
     chat_file: Path = PROJECT_ROOT / "data" / "chat_history.json"
+    notes_cache_file: Path = PROJECT_ROOT / "data" / "summary_notes.json"
 
     # --- Uploads ---
     max_upload_mb: int = 10  # keep in step with maxUploadSize in .streamlit/config.toml
@@ -55,7 +56,14 @@ class Settings(BaseSettings):
 
     # --- Chat memory ---
     memory_max_chars: int = 5000  # recent chat sent with each question (about 1,250 tokens)
-    max_context_chunks: int = 8  # most passages sent to the LLM when a follow-up reuses old ones
+    max_context_chunks: int = 8
+    small_file_max_chunks: int = 8  # a file this short is given to the LLM whole when a question is about it  # most passages sent to the LLM when a follow-up reuses old ones
+
+    # --- Whole-document summaries ---
+    summary_part_tokens: int = 4500  # text per request; Groq's free limit is 8,000 tokens a minute
+    # gpt-oss models can spend the whole reply limit on hidden reasoning. Set to None for models without it.
+    summary_reasoning_effort: str | None = "low"
+    summary_max_parts: int = 12  # about 100 pages; longer documents are read only partly
 
     # --- Generation (Phase 3) ---
     # SecretStr hides the key when printed: str(settings.groq_api_key) -> '**********'
@@ -63,7 +71,7 @@ class Settings(BaseSettings):
     llm_model: str = "openai/gpt-oss-120b"
     llm_fallback_model: str | None = "openai/gpt-oss-20b"  # used when llm_model hits its usage limit
     llm_temperature: float = 0.0  # 0 = most deterministic, best for factual answers
-    llm_max_tokens: int = 2000  # stops a runaway answer from using up the whole limit
+    llm_max_tokens: int = 3000  # stops a runaway answer from using up the whole limit
 
 
 settings = Settings()

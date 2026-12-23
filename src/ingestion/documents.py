@@ -15,7 +15,8 @@ from pathlib import Path
 from langchain_chroma import Chroma
 
 from src.config import settings
-from src.ingestion.loader import LOADERS, DocumentError, load_file
+from src.ingestion.errors import DocumentError
+from src.ingestion.loader import LOADERS, load_file
 from src.ingestion.splitter import split_documents
 from src.ingestion.store import index_chunks
 
@@ -107,4 +108,5 @@ def remove_document(store: Chroma, name: str) -> None:
         os.replace(source, removed_dir / f"{stamp}_{source.name}")
     if ids:
         store.delete(ids=ids)
+    settings.notes_cache_file.unlink(missing_ok=True)  # may hold text from this document
     logger.info("Removed %s (%d chunks)", name, len(ids))

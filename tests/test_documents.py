@@ -65,6 +65,8 @@ class DocumentsTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         self.addCleanup(setattr, settings, "raw_data_dir", settings.raw_data_dir)
         settings.raw_data_dir = self.raw = root / "raw"
+        self.addCleanup(setattr, settings, "notes_cache_file", settings.notes_cache_file)
+        settings.notes_cache_file = root / "summary_notes.json"
         self.store = Chroma(
             collection_name=f"test_{root.name.lower().strip('_')}_x",
             embedding_function=DeterministicFakeEmbedding(size=8),

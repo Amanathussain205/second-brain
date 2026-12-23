@@ -16,7 +16,9 @@ from src.config import settings
 from src.generation.charts import Chart, split_charts
 from src.generation.chat_store import delete_chat, load_chat, save_chat
 from src.generation.rag import NOT_FOUND, answer_question
-from src.ingestion.documents import DocumentError, add_document, list_documents, remove_document
+from src.generation.summary import WHICH_NOTE
+from src.ingestion.documents import add_document, list_documents, remove_document
+from src.ingestion.errors import DocumentError
 from src.ingestion.loader import LOADERS
 from src.ingestion.store import get_vector_store
 from src.retrieval.retriever import get_retriever
@@ -106,7 +108,7 @@ def show_message(message: dict) -> None:
             title = " > ".join(filter(None, [source["file_name"], source["section"]]))
             with st.expander(f"Source {source['number']}: {title}"):
                 st.text(source["text"])
-        if not message["sources"] and message["content"] != NOT_FOUND:
+        if not message["sources"] and message["content"] != NOT_FOUND and message.get("kind") != WHICH_NOTE:
             st.warning("This answer cites no source. It may come from earlier in this chat, so check it.")
 
 
@@ -155,6 +157,13 @@ def show_notes_sidebar() -> None:
     for name, count in notes.items():
         st.text(f"{name} ({count})", help="The number of passages this file was split into")
 
+    with st.popover("Summarize a note"):
+        chosen = st.selectbox("Note to summarize", list(notes), index=None, placeholder="Choose a note")
+        st.caption("Reads the whole file. About 10 seconds for a short one, and several minutes for a long one.")
+        if st.button("Summarize", disabled=chosen is None):
+            st.session_state["asked"] = f"Summarize {chosen}"
+            st.rerun()
+
     with st.popover("Remove a note"):
         name = st.selectbox("Note to remove", list(notes), index=None, placeholder="Choose a note")
         st.caption("The file moves to data/removed, so you can get it back.")
@@ -170,9 +179,19 @@ def show_notes_sidebar() -> None:
 
 
 def get_reply(question: str, earlier: list[dict]) -> dict:
+    bar = st.empty()
+
+    def show_progress(done: int, total: int) -> None:
+        bar.progress(done / total, f"Reading the whole document: {done} of {total} parts done. Keep this page open.")
+
     try:
-        result = answer_question(question, load_retriever(), earlier)
-        return {"role": "assistant", "content": result["answer"], "sources": result["sources"]}
+        result = answer_question(question, load_retriever(), earlier, show_progress)
+        return {
+            "role": "assistant",
+            "content": result["answer"],
+            "sources": result["sources"],
+            "kind": result["kind"],
+        }
     except Exception as error:
         logger.exception("Failed to answer a question")
         return {"role": "assistant", "content": explain_error(error), "error": True}
@@ -195,7 +214,7 @@ with st.sidebar:
         messages.clear()
         delete_chat(settings.chat_file)
         st.rerun()
-    st.caption("Search runs on this computer. Your question, the recent chat and the matching passages are sent to Groq to write the answer.")
+    st.caption("Search runs on this computer. Your question, the recent chat and the matching passages are sent to Groq to write the answer. For a summary, the whole file is sent.")
 
 for message in messages:
     show_message(message)
@@ -209,7 +228,7 @@ if not messages:
             if st.button(example):
                 clicked = example
 
-question = st.chat_input("Ask about your notes") or clicked
+question = st.chat_input("Ask about your notes") or clicked or st.session_state.pop("asked", None)
 if question and question.strip():
     if not messages:
         examples.empty()
