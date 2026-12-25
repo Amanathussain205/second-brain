@@ -9,6 +9,7 @@ Answers are grounded in your own documents, with numbered citations back to the 
 **Highlights**
 
 - **Hybrid search and reranking:** vector search and BM25, merged with Reciprocal Rank Fusion, then refined by a cross-encoder.
+- **It speaks first:** a briefing shows where your notes contradict each other, which dates are coming up, which notes solve each other's problems, and what changed in a new version. Every alert shows its proof from both files.
 - **Deep search:** plans several searches for a hard question, checks what is missing and searches again.
 - **See the proof:** every PDF citation opens the real page with the exact sentence or table row highlighted.
 - **Checked maths:** the LLM writes Python for calculations, and the code and its result are shown.
@@ -66,6 +67,11 @@ I couldn't find this in your notes.
   - Rereads the top candidates, with their titles, together with the question.
   - Its ranking is merged with the ranking by meaning, so one bad judgement can't decide.
   - Runs on the CPU through ONNX Runtime, without PyTorch. Turn it off with `RERANK=false`.
+- **Briefing** (the start page)
+  - Reads every note once and stores its facts, each with the exact words that prove it.
+  - Conflicts pass three filters: embeddings, a sorting step, and a strict check that needs proof from both notes.
+  - Dates and version changes are worked out in code, without an LLM.
+  - After you replace a file, it lists the saved answers that relied on the old text.
 - **Deep search** (a switch in the sidebar)
   - Splits a question into 2 to 4 searches, merges the results fairly, checks for gaps and searches once more.
   - The steps are fixed in code, so it always takes about 3 LLM requests. The answer lists every search it ran.
@@ -138,6 +144,11 @@ Deep search: question ─► plan 2-4 searches ─► run each query ─► merg
 | `src/retrieval/hybrid.py` | BM25 index, rank fusion and the hybrid retriever |
 | `src/retrieval/reranker.py` | Cross-encoder that refines the ranking |
 | `src/generation/rag.py` | Grounded prompt, LLM call, answer with citations |
+| `src/briefing/facts.py` | Reads the facts of a document and checks each one against its text |
+| `src/briefing/compare.py` | Finds conflicts and links between facts, and upcoming dates |
+| `src/briefing/changes.py` | Compares two versions of a file, and finds outdated answers |
+| `src/briefing/briefing.py` | Saves what was read and found, so each note is read once |
+| `src/briefing/view.py` | The briefing on the start page |
 | `src/generation/deep.py` | Deep search: plan, search, check for gaps, search again |
 | `src/generation/evidence.py` | Finds and checks the exact words that prove an answer |
 | `src/textmatch.py` | Finds a quote in a text and widens it to the full sentence or row |
@@ -150,6 +161,7 @@ Deep search: question ─► plan 2-4 searches ─► run each query ─► merg
 | `src/generation/citations.py` | Checks citations against the real sources |
 | `eval/evaluate_retrieval.py` | Scores retrieval on the test set (hit rate, recall, MRR) |
 | `eval/evaluate_highlights.py` | Checks that exactly the right words are highlighted |
+| `eval/evaluate_briefing.py` | Plants conflicts in made-up documents and counts hits and false alarms |
 | `eval/compare_embeddings.py` | Compares embedding models on 45 harder questions |
 
 ## Tech stack
@@ -162,7 +174,7 @@ Deep search: question ─► plan 2-4 searches ─► run each query ─► merg
 | Vector store | Chroma (cosine distance) | Lightweight, persistent, no server needed |
 | Keyword search | `bm25s` | Small, maintained, needs only NumPy |
 | Reranking | `ms-marco-MiniLM-L-6-v2` on ONNX Runtime | 91 MB, runs on CPU without PyTorch |
-| LLM | Groq API: `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` as backup | Fast hosted inference. The backup answers when the main model hits its usage limit |
+| LLM | Groq API: `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` as backups | Fast hosted inference. The next model answers when one hits its usage limit |
 | Frontend | Streamlit | A chat page in plain Python |
 | PDF reading | `pypdf` | Small, pure Python |
 | PDF pages as images | `pypdfium2` | The PDF engine of Chrome, with a permissive licence |
@@ -276,6 +288,7 @@ Second Brain/
 │   ├── config.py
 │   ├── ingestion/        # loader, splitter, embedder, store
 │   ├── retrieval/        # retriever, hybrid search, reranker
+│   ├── briefing/         # facts, conflicts, dates and changes
 │   └── generation/       # RAG answer generation
 ├── eval/
 │   ├── retrieval_testset.json   # questions and their correct sections
@@ -284,6 +297,8 @@ Second Brain/
 │   ├── compare_embeddings.py
 │   ├── hard_testset.json        # tricky questions and the points to cover
 │   ├── run_hard_questions.py
+│   ├── briefing_testset.json    # made-up documents with planted conflicts
+│   ├── evaluate_briefing.py
 │   └── results/                 # one JSON file per run
 ├── docs/HOW_IT_WORKS.md  # every feature explained in plain words
 ├── tests/
@@ -311,6 +326,7 @@ Second Brain/
   - [x] Upload and remove `.md`, `.txt`, `.pdf` and `.docx` files
   - [x] Collections
   - [x] Live answers, highlighted PDF pages, visible calculations
+  - [x] Briefing: conflicts, coming dates, links and changes
 - [ ] Phase 7: Answer evaluation with RAGAS (faithfulness, answer relevancy)
 - [ ] Phase 8: Hardening and deployment readiness
 

@@ -170,10 +170,57 @@ The LLM writes only the data. The app checks it and draws the chart, so a chart 
 
 ### Usage limits
 The free Groq plan has limits per minute and per day for each model. If the strong model is at its
-limit, the app waits if the wait is short, and otherwise a backup model answers.
+limit, the app waits if the wait is short, and otherwise a backup model answers. If that one is at its
+limit too, a third, weaker model answers questions. It can't use the calculator, so the answer says that
+its calculations need checking. The briefing never uses it. It stops and continues another time, because
+a weaker model would miss conflicts.
 — `src/generation/llm.py`
 
-## Part 4: How we know that it works
+## Part 4: The briefing (the app speaks first)
+
+Everything above waits for a question. The briefing doesn't: open the app, and it tells you what it
+noticed in your notes. You start it with "Read my notes", because it sends the full text to Groq.
+Each note is read once, and only again if its text changes.
+
+### Reading facts
+The LLM reads a note and lists its facts: what it is about, who it applies to, the value, the date and
+the exact words that prove it. Then code checks every fact. If the words or the numbers are not really
+in the note, the fact is dropped. So an invented fact can't cause a false alarm.
+— `src/briefing/facts.py`
+
+### "Your notes disagree"
+Your handbook says 75%, a newer notice says 80%, and nobody told you. Finding that is hard, because
+500 facts make about 125,000 pairs, and most pairs only look like a conflict. It works like a filter
+with three layers:
+
+1. **Embeddings pick the pairs** that are about nearly the same thing. This runs on your computer.
+   Two plans on the same day are always paired, because they can clash whatever they are about.
+2. **An LLM sorts the unclear ones** into conflict, link or nothing. Two notes on exactly the same
+   subject skip this step, because in testing it sometimes threw away a real conflict.
+3. **The strong LLM checks each possible alert**, with the text around both facts. If it says "these are
+   two different cases", it must copy the words that prove it from *both* notes. Code looks those words
+   up. An excuse without proof doesn't count, and it is asked again.
+
+Code also throws out pairs about different years, and explanations that don't use the numbers in the
+marked sentences.
+
+*Why so strict?* After a few false alarms, nobody reads alerts any more.
+
+### "This is coming up"
+The dates come from the facts, and code checks that each day is really in the note. Sorting and
+counting the days is plain code. An LLM never decides what is urgent.
+
+### "These belong together"
+An unsolved problem in one note is compared with the facts in all others, with a lower bar, because a
+solution rarely uses the words of the problem. Links are shown only if they solve a problem or are
+needed for a date. "Same topic" isn't enough. — `src/briefing/compare.py`
+
+### "This changed"
+When you replace a file, the old and new text are compared sentence by sentence. No LLM is involved,
+so nothing is invented. Every saved answer also remembers the words that proved it. If those words are
+gone from the new version, the app lists that answer as outdated. — `src/briefing/changes.py`
+
+## Part 5: How we know that it works
 
 Opinions about search quality are unreliable, so it is measured. A test set holds questions and the
 passage that answers each one. The scores:
