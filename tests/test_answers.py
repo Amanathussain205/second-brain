@@ -1,10 +1,13 @@
 import unittest
 from unittest.mock import patch
 
+import groq
+import httpx
 from langchain_core.documents import Document
-from langchain_core.messages import AIMessage
 
 from src.generation import rag
+from src.generation.events import Listener
+from src.generation.llm import Reply
 
 VALUES = {"context": "c", "history": [], "question": "q"}
 
@@ -12,19 +15,43 @@ VALUES = {"context": "c", "history": [], "question": "q"}
 class WriteAnswerTest(unittest.TestCase):
     def ask(self, *replies):
         prompts, efforts = [], []
+        self.shown = []
 
-        class FakeLLM:
-            def invoke(self, prompt):
-                prompts.append(prompt.to_string())
-                text, reason = replies[len(prompts) - 1]
-                return AIMessage(text, response_metadata={"finish_reason": reason})
-
-        def fake(reasoning_effort=None):
+        def fake(prompt, on_text, reasoning_effort=None, calculator=False):
+            prompts.append(prompt.to_string())
             efforts.append(reasoning_effort)
-            return FakeLLM()
+            text, reason = replies[len(prompts) - 1]
+            for end in range(1, len(text) + 1):
+                on_text(text[:end])
+            return Reply(text, reason == "stop")
 
-        with patch.object(rag, "get_llm", fake):
-            return rag.write_answer(VALUES), prompts, efforts
+        listener = Listener()
+        listener.text = self.shown.append
+        with patch.object(rag, "stream_reply", fake):
+            return rag.write_answer(VALUES, 1, listener).text, prompts, efforts
+
+    def test_live_text_hides_a_refusal_and_bad_citations(self):
+        self.ask((rag.NOT_FOUND, "stop"), ("Yes [1], no [7].", "stop"))
+        self.assertTrue(self.shown[0].startswith("Y"))
+        self.assertNotIn("[7]", self.shown[-1])
+
+    def test_evidence_is_hidden_and_a_cut_inside_it_is_no_problem(self):
+        answer, prompts, _ = self.ask(("Yes [1].\n```evidence\n[1] It is so", "length"))
+        self.assertEqual((answer, len(prompts)), ("Yes [1].", 1))
+        self.assertNotIn("evidence", "".join(self.shown))
+
+    def test_without_calculator_when_the_model_misuses_it(self):
+        used = []
+
+        def fake(prompt, on_text, calculator=False, **_):
+            used.append(calculator)
+            if calculator:
+                raise groq.BadRequestError("bad tool call", response=httpx.Response(400, request=httpx.Request("POST", "https://example.test")), body=None)
+            return Reply("Yes [1].", True)
+
+        with patch.object(rag, "stream_reply", fake):
+            self.assertEqual(rag.write_answer(VALUES, 1).text, "Yes [1].")
+        self.assertEqual(used, [True, False])
 
     def test_good_answer_takes_one_request(self):
         answer, prompts, _ = self.ask(("Yes [1].", "stop"))

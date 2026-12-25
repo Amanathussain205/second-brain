@@ -8,6 +8,7 @@ from langchain_chroma import Chroma
 from langchain_core.embeddings import DeterministicFakeEmbedding
 
 from src.config import settings
+from src.generation.llm import Reply
 from src.generation import rag
 from src.generation.memory import messages_in_collection
 from src.ingestion import documents
@@ -70,7 +71,7 @@ class CollectionsTest(unittest.TestCase):
         ]
         seen = {}
         with patch.object(rag, "get_vector_store", lambda: self.store), \
-             patch.object(rag, "write_answer", lambda values: seen.update(values) or "beta [1]"):
+             patch.object(rag, "write_answer", lambda values, **_: seen.update(values) or Reply("beta [1]", True)):
             result = rag.answer_question("What is the secret code?", self.retriever(), messages, collection="Work")
             self.assertNotIn("alpha", str(seen))
             self.assertEqual([s["file_name"] for s in result["sources"]], ["b.md"])

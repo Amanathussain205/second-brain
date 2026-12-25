@@ -2,8 +2,11 @@
 
 import logging
 import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
 
 import groq
+import httpx
 from langchain_core.prompt_values import PromptValue
 from langchain_core.runnables import Runnable
 from langchain_groq import ChatGroq
@@ -28,6 +31,12 @@ def create_llm(model: str, max_retries: int = 2, reasoning_effort: str | None = 
     )
 
 
+def estimate_tokens(text: str) -> int:
+    """Rough count: about 4 English characters per token, but about 1 in other scripts."""
+    ascii_count = sum(c.isascii() for c in text)
+    return ascii_count // 4 + (len(text) - ascii_count) + 1
+
+
 def get_llm(reasoning_effort: str | None = None) -> Runnable:
     """Return the chat model configured in settings, with a backup for usage limits."""
     if not settings.llm_fallback_model:
@@ -38,6 +47,50 @@ def get_llm(reasoning_effort: str | None = None) -> Runnable:
         [create_llm(settings.llm_fallback_model, reasoning_effort=reasoning_effort)],
         exceptions_to_handle=(groq.RateLimitError, groq.InternalServerError),
     )
+
+
+@dataclass
+class Reply:
+    text: str = ""
+    complete: bool = False
+    calculations: list[dict] = field(default_factory=list)  # {"code", "output"} of the Python that ran
+    quotes: dict[int, list[str]] = field(default_factory=dict)  # source number -> words that prove the answer
+
+
+def stream_reply(
+    prompt: PromptValue, on_text: Callable[[str], None], reasoning_effort: str | None = None, calculator: bool = False
+) -> Reply:
+    """Get an answer piece by piece, calling on_text with everything written so far.
+
+    With the calculator, the model may write Python, which Groq runs in a sandbox
+    without internet access. A model predicts digits, but code computes them.
+    """
+    options = {"tools": [{"type": "code_interpreter"}], "tool_choice": "auto"} if calculator else {}
+    reply = Reply()
+    tools: dict[int, dict] = {}
+    try:
+        for chunk in get_llm(reasoning_effort).stream(prompt, **options):
+            for tool in chunk.additional_kwargs.get("executed_tools", []):
+                # A tool arrives twice: when it starts, and again with its output.
+                known = tools.setdefault(tool.get("index", len(tools)), {})
+                known.update({key: value for key, value in tool.items() if value})
+            if reason := chunk.response_metadata.get("finish_reason"):
+                reply.complete = reason == "stop"
+            if chunk.content:
+                reply.text += chunk.content
+                on_text(reply.text)
+    except (groq.APIError, httpx.HTTPError):
+        if not reply.text:
+            raise
+        logger.warning("The connection broke during the answer", exc_info=True)
+        reply.complete = False
+
+    for tool in tools.values():
+        results = tool.get("code_results") or []
+        output = tool.get("output") or "\n".join(r["text"] for r in results if r.get("text"))
+        if tool.get("arguments") and output:
+            reply.calculations.append({"code": tool["arguments"].strip(), "output": output.strip()})
+    return reply
 
 
 def ask_patiently(prompt: PromptValue, models: list[str]) -> tuple[str, bool]:

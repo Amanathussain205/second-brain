@@ -4,6 +4,7 @@ Run from the project root:
     python -m streamlit run app.py
 """
 
+import html
 import logging
 
 import altair as alt
@@ -14,7 +15,16 @@ import streamlit as st
 
 from src.config import settings
 from src.generation.charts import Chart, split_charts
-from src.generation.chat_store import delete_chat, load_chat, save_chat
+from src.generation.chat_store import (
+    adopt_old_chat,
+    delete_chat,
+    get_chat_path,
+    list_chats,
+    load_chat,
+    new_chat_id,
+    save_chat,
+)
+from src.generation.events import Listener
 from src.generation.rag import NOT_FOUND, answer_question
 from src.generation.summary import WHICH_NOTE
 from src.ingestion.documents import (
@@ -27,7 +37,8 @@ from src.ingestion.documents import (
 )
 from src.ingestion.errors import DocumentError
 from src.ingestion.loader import LOADERS
-from src.ingestion.store import get_vector_store
+from src.ingestion.pdf_view import draw_page, find_pdf
+from src.ingestion.store import get_vector_store, upgrade_index
 from src.retrieval.retriever import get_retriever
 
 logger = logging.getLogger(__name__)
@@ -43,6 +54,20 @@ EXAMPLES = [
 def load_retriever():
     """Keep one retriever for all questions, because creating it is slow."""
     return get_retriever()
+
+
+@st.cache_resource(show_spinner=False)
+def prepare_index() -> None:
+    """Once per start: index the notes again if the search model changed."""
+    bar = st.empty()
+
+    def show(done: int, total: int) -> None:
+        bar.progress(done / total, f"Upgrading your search index: {done} of {total} files done. This happens once.")
+
+    if upgrade_index(get_vector_store(), show):
+        load_retriever.clear()
+        list_notes.clear()
+    bar.empty()
 
 
 @st.cache_data(show_spinner=False)
@@ -99,15 +124,44 @@ def show_chart(chart: Chart) -> None:
     st.altair_chart(marks[chart.type]())
 
 
-def show_message(message: dict) -> None:
+@st.dialog("Source page", width="large")
+def show_pdf_page(source: dict) -> None:
+    st.caption(f"{source['file_name']}, page {source['page']}")
+    try:
+        quotes = source.get("quotes", [])
+        image, marked = draw_page(find_pdf(source["id"]), source["page"], source["text"], quotes)
+    except Exception as error:
+        if not isinstance(error, DocumentError):
+            logger.exception("Failed to draw a page")
+        st.error(explain_error(error))
+        return
+    if not marked:
+        st.info("The answer comes from this page, but the exact words couldn't be found, so nothing is marked.")
+    st.image(image, width="stretch")
+
+
+def show_source_text(source: dict) -> None:
+    """The passage the AI read, with the words that prove the answer marked."""
+    text, position, parts = source["text"], 0, []
+    for quote in sorted(source.get("quotes", []), key=lambda quote: quote["start"]):
+        start, end = quote["start"], quote["start"] + len(quote["text"])
+        if start >= position:
+            parts += [html.escape(text[position:start]), f"<mark>{html.escape(text[start:end])}</mark>"]
+            position = end
+    st.html(f'<div style="white-space: pre-wrap; overflow-wrap: anywhere">{"".join(parts)}{html.escape(text[position:])}</div>')
+
+
+def show_message(message: dict, key: str) -> None:
     with st.chat_message(message["role"]):
         if message.get("error"):
             st.error(message["content"])
             return
         if message["role"] == "user":
             st.markdown(as_safe_markdown(message["content"]))
-            if message.get("collection") is not None:
-                st.caption(f"Asked in: {name_collection(message['collection'])}")
+            notes = [f"Asked in: {name_collection(message['collection'])}"] if message.get("collection") is not None else []
+            notes += ["Deep search"] if message.get("deep") else []
+            if notes:
+                st.caption(" · ".join(notes))
             return
         for part in split_charts(message["content"]):
             if isinstance(part, Chart):
@@ -115,12 +169,32 @@ def show_message(message: dict) -> None:
             else:
                 st.markdown(as_safe_markdown(part))
 
-        for source in message["sources"]:
+        show_work(message)
+        for source in message.get("sources", []):
             title = " > ".join(filter(None, [source["file_name"], source["section"]]))
             with st.expander(f"Source {source['number']}: {title}"):
-                st.text(source["text"])
-        if not message["sources"] and message["content"] != NOT_FOUND and message.get("kind") != WHICH_NOTE:
+                if source.get("page") and st.button(
+                    f"Show page {source['page']}", key=f"page_{key}_{source['number']}", icon=":material/picture_as_pdf:"
+                ):
+                    show_pdf_page(source)
+                show_source_text(source)
+        if not message.get("sources") and message["content"] != NOT_FOUND and message.get("kind") != WHICH_NOTE:
             st.warning("This answer cites no source. It may come from earlier in this chat, so check it.")
+
+
+def show_work(message: dict) -> None:
+    """What was searched and calculated, so the answer can be checked."""
+    if searches := message.get("searches"):
+        with st.expander(f"Searches: {1 + len(searches['planned']) + len(searches['extra'])}"):
+            st.text("\n".join(["Your question", *searches["planned"]]))
+            if searches["extra"]:
+                st.caption("Then, to fill gaps:")
+                st.text("\n".join(searches["extra"]))
+    if calculations := message.get("calculations"):
+        with st.expander("Calculated with Python"):
+            for item in calculations:
+                st.code(item["code"], language="python")
+                st.text(item["output"])
 
 
 def name_collection(collection: str | None) -> str:
@@ -247,19 +321,74 @@ def show_notes_sidebar() -> str | None:
     return scope
 
 
-def get_reply(question: str, earlier: list[dict], collection: str | None) -> dict:
-    bar = st.empty()
+@st.cache_resource(show_spinner=False)
+def opened_chats() -> set[str]:
+    """The chats opened since the app was launched. Empty again after every launch."""
+    adopt_old_chat(settings.chat_file, settings.chats_dir)
+    return set()
 
-    def show_progress(done: int, total: int) -> None:
-        bar.progress(done / total, f"Reading the whole document: {done} of {total} parts done. Keep this page open.")
 
+def open_chat(chat_id: str | None) -> None:
+    """Show an earlier chat, or start a new one."""
+    st.session_state["messages"] = load_chat(get_chat_path(settings.chats_dir, chat_id)) if chat_id else []
+    st.session_state["chat_id"] = chat_id or new_chat_id()
+    opened_chats().add(st.session_state["chat_id"])
+    st.query_params["chat"] = st.session_state["chat_id"]
+
+
+def show_chat_picker() -> None:
+    if st.button("New chat", icon=":material/add:", disabled=not st.session_state["messages"]):
+        open_chat(None)
+        st.rerun()
+    earlier = {i: title for i, title in list_chats(settings.chats_dir).items() if i != st.session_state["chat_id"]}
+    if earlier:
+        with st.popover("Earlier chats", key=f"earlier-{st.session_state['chat_id']}"):
+            chosen = st.selectbox(
+                "Chat to open",
+                list(earlier),
+                index=None,
+                placeholder="Choose a chat",
+                format_func=lambda i: f"{i[6:8]}/{i[4:6]} {i[9:11]}:{i[11:13]}  {earlier.get(i, '')[:60]}",
+            )
+            if st.button("Open", disabled=chosen is None):
+                open_chat(chosen)
+                st.rerun()
+
+
+class PageListener(Listener):
+    """Shows the current step, then the answer while it is being written."""
+
+    def __init__(self) -> None:
+        self.status = st.status("Starting")
+        self.bar = st.empty()
+        self.answer = st.empty()
+
+    def step(self, text: str) -> None:
+        self.status.update(label=text)
+        self.status.text(text)
+
+    def text(self, so_far: str) -> None:
+        before, chart, rest = so_far.rpartition("```chart")
+        if chart and "```" not in rest:  # its data is still arriving
+            so_far = before + "*Drawing a chart...*"
+        self.answer.markdown(as_safe_markdown(so_far))
+
+    def progress(self, done: int, total: int) -> None:
+        self.bar.progress(done / total, f"Reading the whole document: {done} of {total} parts done. Keep this page open.")
+
+
+def get_reply(question: str, earlier: list[dict], collection: str | None, deep: bool) -> dict:
     try:
-        result = answer_question(question, load_retriever(), earlier, show_progress, collection)
+        with st.chat_message("assistant"):
+            listener = PageListener()
+            result = answer_question(question, load_retriever(), earlier, listener, collection, deep)
         return {
             "role": "assistant",
             "content": result["answer"],
             "sources": result["sources"],
             "kind": result["kind"],
+            "searches": result.get("searches"),
+            "calculations": result.get("calculations"),
         }
     except Exception as error:
         logger.exception("Failed to answer a question")
@@ -270,23 +399,42 @@ st.set_page_config(page_title="Second Brain", page_icon="🧠")
 st.title("🧠 Second Brain")
 st.caption("Ask a question about your notes. Follow-up questions work too.")
 
+try:
+    prepare_index()
+except Exception as error:
+    logger.exception("Failed to upgrade the index")
+    st.error(f"Your notes couldn't be prepared for search. {explain_error(error)}")
+    if st.button("Try again"):
+        st.rerun()
+    st.stop()
+
 if "messages" not in st.session_state:
-    st.session_state["messages"] = load_chat(settings.chat_file)
+    # A refresh keeps the chat, because its id is in the page address. A new launch starts a new
+    # chat, also in a tab that was left open: only chats opened since the launch are accepted.
+    chat_id = st.query_params.get("chat")
+    open_chat(chat_id if chat_id in opened_chats() else None)
 messages = st.session_state["messages"]
 
 with st.sidebar:
+    show_chat_picker()
+    deep = st.toggle(
+        "Deep search",
+        key="deep",
+        help="For hard questions: plans several searches, checks for gaps and searches again. "
+        "Slower, and uses about 3 of your 100 free requests a day per model.",
+    )
     scope = show_notes_sidebar()
     if st.button("Reload notes", help="Use this after running python -m src.ingestion.store"):
         reload_notes()
         st.rerun()
-    if st.button("Clear chat", disabled=not messages, help="Also makes the app forget this conversation"):
-        messages.clear()
-        delete_chat(settings.chat_file)
+    if st.button("Delete this chat", disabled=not messages, help="Deletes it from this computer for good"):
+        delete_chat(get_chat_path(settings.chats_dir, st.session_state["chat_id"]))
+        open_chat(None)
         st.rerun()
     st.caption("Search runs on this computer. Your question, the recent chat and the matching passages are sent to Groq to write the answer. For a summary, the whole file is sent.")
 
-for message in messages:
-    show_message(message)
+for number, message in enumerate(messages):
+    show_message(message, str(number))
 
 clicked = None
 if not messages:
@@ -301,9 +449,8 @@ question = st.chat_input("Ask about your notes" if scope is None else f"Ask abou
 if question and question.strip():
     if not messages:
         examples.empty()
-    messages.append({"role": "user", "content": question.strip(), "collection": scope})
-    show_message(messages[-1])
-    with st.spinner("Searching your notes..."):
-        messages.append({**get_reply(question.strip(), messages[:-1], scope), "collection": scope})
-    save_chat(settings.chat_file, messages)
+    messages.append({"role": "user", "content": question.strip(), "collection": scope, "deep": deep})
+    show_message(messages[-1], str(len(messages) - 1))
+    messages.append({**get_reply(question.strip(), messages[:-1], scope, deep), "collection": scope})
+    save_chat(get_chat_path(settings.chats_dir, st.session_state["chat_id"]), messages)
     st.rerun()  # redraw so the sidebar and history match

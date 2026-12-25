@@ -45,4 +45,5 @@ def get_retriever(k: int | None = None) -> BaseRetriever:
         base=_get_search_retriever(max(k, settings.rerank_candidates)),
         cross_encoder=get_cross_encoder(),
         k=k,
+        candidates=max(k, settings.rerank_candidates),
     )

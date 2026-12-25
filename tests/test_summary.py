@@ -8,6 +8,7 @@ import httpx
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage
 
+from src.generation.events import Listener
 from src.config import settings
 from src.generation import llm, summary
 from src.generation.summary import WHICH_NOTE, find_documents, full_request, group_units, shorten_units, summarize
@@ -85,7 +86,7 @@ class ReadingTest(unittest.TestCase):
             self.asked.append((prompt.to_string(), models))
             return reply, complete
         with patch.object(summary, "ask_patiently", fake):
-            return summarize("Summarize it", ["a.md"], lambda doc: doc.metadata.get("h2", ""))
+            return summarize("Summarize it", ["a.md"], lambda doc: doc.metadata.get("h2", ""), Listener())
 
     def write(self, sections, size=100):
         text = "\n\n".join(f"## S{i}\n" + f"w{i} " * (size // 3) for i in range(1, sections + 1))

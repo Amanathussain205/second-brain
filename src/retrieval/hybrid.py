@@ -87,9 +87,13 @@ class HybridRetriever(BaseRetriever):
     def _get_relevant_documents(
         self, query: str, *, run_manager: CallbackManagerForRetrieverRun
     ) -> list[Document]:
+        return self.search(query)[0][: self.k]
+
+    def search(self, query: str) -> tuple[list[Document], list[Document]]:
+        """Return the merged ranking and the ranking by meaning alone, which the reranker also uses."""
         by_meaning = self.store.similarity_search(query, k=self.candidates, filter=source_filter(self.sources))
         by_keyword = self.keyword_index.search(query, k=self.candidates, sources=self.sources)
-        return reciprocal_rank_fusion([by_meaning, by_keyword], self.rrf_k)[: self.k]
+        return reciprocal_rank_fusion([by_meaning, by_keyword], self.rrf_k), by_meaning
 
 
 def get_hybrid_retriever(k: int) -> HybridRetriever:

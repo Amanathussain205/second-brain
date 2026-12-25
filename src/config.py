@@ -26,7 +26,8 @@ class Settings(BaseSettings):
     # --- Paths ---
     raw_data_dir: Path = PROJECT_ROOT / "data" / "raw"
     chroma_dir: Path = PROJECT_ROOT / "data" / "chroma"
-    chat_file: Path = PROJECT_ROOT / "data" / "chat_history.json"
+    chats_dir: Path = PROJECT_ROOT / "data" / "chats"  # one file per chat
+    chat_file: Path = PROJECT_ROOT / "data" / "chat_history.json"  # the single chat of older versions
     notes_cache_file: Path = PROJECT_ROOT / "data" / "summary_notes.json"
 
     # --- Uploads ---
@@ -38,7 +39,8 @@ class Settings(BaseSettings):
     chunk_overlap: int = 150
 
     # --- Embeddings + vector store (steps 3 and 4) ---
-    embedding_model: str = "nomic-embed-text"  # served by the local Ollama app
+    # Served by the local Ollama app. Tested together with the reranking below (see eval/).
+    embedding_model: str = "bge-m3"
     ollama_base_url: str = "http://localhost:11434"
     collection_name: str = "second_brain"
 
@@ -50,14 +52,19 @@ class Settings(BaseSettings):
 
     # --- Reranking (Phase 4) ---
     rerank: bool = True
-    rerank_candidates: int = 10  # chunks the cross-encoder rescores per question
+    rerank_candidates: int = 20  # chunks the cross-encoder rescores per question
     reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
     reranker_revision: str = "a09144355adeed5f58c8ed011d209bf8ee5a1fec"  # exact version, for repeatable results
 
     # --- Chat memory ---
     memory_max_chars: int = 5000  # recent chat sent with each question (about 1,250 tokens)
-    max_context_chunks: int = 8
-    small_file_max_chunks: int = 8  # a file this short is given to the LLM whole when a question is about it  # most passages sent to the LLM when a follow-up reuses old ones
+    max_context_chunks: int = 8  # most passages sent to the LLM when a follow-up reuses old ones
+    small_file_max_chunks: int = 8  # a file this short is given to the LLM whole when a question is about it
+
+    # --- Deep search ---
+    deep_max_searches: int = 4  # planned from the question; up to 3 more fill the gaps
+    deep_context_tokens: int = 3300  # passages per request; with the reply it must stay under 8,000 a minute
+    deep_memory_max_chars: int = 2000
 
     # --- Whole-document summaries ---
     summary_part_tokens: int = 4500  # text per request; Groq's free limit is 8,000 tokens a minute
@@ -71,6 +78,7 @@ class Settings(BaseSettings):
     llm_model: str = "openai/gpt-oss-120b"
     llm_fallback_model: str | None = "openai/gpt-oss-20b"  # used when llm_model hits its usage limit
     llm_temperature: float = 0.0  # 0 = most deterministic, best for factual answers
+    code_calculator: bool = True  # lets the model run Python on Groq's servers for calculations
     llm_max_tokens: int = 3000  # stops a runaway answer from using up the whole limit
 
 

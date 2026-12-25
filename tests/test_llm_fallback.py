@@ -9,7 +9,7 @@ from langchain_groq import ChatGroq
 from pydantic import SecretStr
 
 from src.config import settings
-from src.generation.rag import get_llm
+from src.generation.llm import get_llm
 
 
 def limit_error():

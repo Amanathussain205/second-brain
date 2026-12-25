@@ -23,13 +23,12 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from src.config import settings
 from src.generation.citations import clean_citations
-from src.generation.llm import ask_patiently
+from src.generation.events import Listener
+from src.generation.llm import ask_patiently, estimate_tokens
 from src.ingestion.loader import load_file
 from src.ingestion.splitter import split_by_headers
 
 logger = logging.getLogger(__name__)
-
-Progress = Callable[[int, int], None]  # called with (parts done, total parts)
 
 UNIT_CHARS = 4000  # the longest piece of text that gets its own source number
 WHICH_NOTE = "which_note"
@@ -120,12 +119,6 @@ def ask_which(names: list[str]) -> dict:
 
 
 # --- Reading -------------------------------------------------------------------
-
-
-def estimate_tokens(text: str) -> int:
-    """Rough count: about 4 English characters per token, but about 1 in other scripts."""
-    ascii_count = sum(c.isascii() for c in text)
-    return ascii_count // 4 + (len(text) - ascii_count) + 1
 
 
 def load_units(names: list[str]) -> list[Document]:
@@ -229,7 +222,7 @@ class NotesCache:
         os.replace(temporary, self.path)
 
 
-def summarize(question: str, names: list[str], locate: Callable[[Document], str], progress: Progress | None = None) -> dict:
+def summarize(question: str, names: list[str], locate: Callable[[Document], str], listener: Listener) -> dict:
     """Read the documents completely and answer the request. Same result shape as answer_question."""
     limit = settings.summary_part_tokens
     units, percent = shorten_units(load_units(names), max_tokens=limit * settings.summary_max_parts)
@@ -243,8 +236,7 @@ def summarize(question: str, names: list[str], locate: Callable[[Document], str]
         cache = NotesCache(settings.notes_cache_file)
         notes, notes_complete = [], True
         for done, part in enumerate(parts):
-            if progress:
-                progress(done, len(parts))
+            listener.progress(done, len(parts))
             part_text = _format_units(part)
             if (note := cache.notes.get(cache.key(part_text))) is None:
                 note, complete = ask_patiently(NOTES_PROMPT.invoke({"text": part_text}), light)
@@ -256,8 +248,7 @@ def summarize(question: str, names: list[str], locate: Callable[[Document], str]
                 numbers.setdefault(unit.metadata["file_name"], []).append(number)
             files = ", ".join(f"{name} (sources {n[0]} to {n[-1]})" for name, n in numbers.items())
             notes.append(f"Notes from {files}:\n{note}")
-        if progress:
-            progress(len(parts), len(parts))
+        listener.progress(len(parts), len(parts))
         material, text = "notes", "\n\n".join(notes)
 
     raw_answer, answer_complete = ask_patiently(
