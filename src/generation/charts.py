@@ -19,7 +19,10 @@ CHART_INSTRUCTIONS = (
     '{"type": "bar", "title": "Sales", "x_label": "Month", "y_label": "Units", '
     '"points": [["Jan", 5], ["Feb", 7]]}\n'
     "```\n"
-    'The type is "bar", "line" or "scatter". Never draw with text characters or images, and '
+    'The type is "bar", "line" or "scatter". The y-axis starts at 0. Only if the user asks for another '
+    'range, add "y_min" or "y_max" with a number. There are no other options, so if the user wants '
+    "something else changed, such as colors, say the app can't do that. "
+    'Never draw with text characters or images, and '
     "never invent points. Put citations in a sentence outside the block."
 )
 
@@ -29,7 +32,17 @@ class Chart(BaseModel):
     title: str = ""
     x_label: str = ""
     y_label: str = ""
+    y_min: FiniteFloat | None = None
+    y_max: FiniteFloat | None = None
     points: Annotated[list[tuple[FiniteFloat | str, FiniteFloat]], Field(min_length=1, max_length=200)]
+
+    def y_range(self) -> tuple[float, float | None]:
+        """Where the y-axis starts and ends (None = automatic). No point is ever cut off."""
+        values = [y for _, y in self.points]
+        # Bars are compared by length, so they must always start at 0.
+        start = 0 if self.y_min is None or self.type == "bar" else self.y_min
+        end = None if self.y_max is None else max(self.y_max, 0, *values)
+        return min(start, *values), end
 
 
 def split_charts(answer: str) -> list[str | Chart]:

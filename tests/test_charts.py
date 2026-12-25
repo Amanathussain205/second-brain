@@ -26,5 +26,21 @@ class ChartsTest(unittest.TestCase):
         self.assertIn('{"type": "bar"', PROMPT.format_messages(context="", question="q")[0].content)
 
 
+class AxisTest(unittest.TestCase):
+    def y_range(self, kind="scatter", points=(("a", 2.6), ("b", 3.4)), **limits):
+        return Chart(type=kind, points=list(points), **limits).y_range()
+
+    def test_starts_at_zero_unless_asked(self):
+        for kind in ("bar", "line", "scatter"):
+            self.assertEqual(self.y_range(kind), (0, None))
+        self.assertEqual(self.y_range(y_min=0, y_max=4), (0, 4))
+        self.assertEqual(self.y_range(y_min=2), (2, None))
+        self.assertEqual(self.y_range("bar", y_min=2), (0, None))
+
+    def test_no_point_is_cut_off(self):
+        self.assertEqual(self.y_range(y_min=3, y_max=3), (2.6, 3.4))
+        self.assertEqual(self.y_range(points=[("a", -5), ("b", 1)]), (-5, None))
+
+
 if __name__ == "__main__":
     unittest.main()

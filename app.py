@@ -87,7 +87,9 @@ def show_chart(chart: Chart) -> None:
     numeric_x = all_numbers and chart.type != "bar"
     x = alt.X("x", type="quantitative" if numeric_x else "ordinal", title=chart.x_label or None,
               sort=None, scale=alt.Scale(zero=False) if numeric_x else alt.Undefined)
-    y = alt.Y("y:Q", title=chart.y_label or None, scale=alt.Scale(zero=chart.type == "bar"))
+    start, end = chart.y_range()
+    y_scale = alt.Scale(domainMin=start, domainMax=alt.Undefined if end is None else end, zero=False)
+    y = alt.Y("y:Q", title=chart.y_label or None, scale=y_scale)
     base = alt.Chart(data, title=chart.title).encode(x=x, y=y, tooltip=["x", "y"])
     marks = {
         "bar": base.mark_bar,
