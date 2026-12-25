@@ -41,7 +41,7 @@ class BM25Index:
             )
         ]
         if not self.docs:
-            raise RuntimeError("The collection is empty. Run: python -m src.ingestion.store")
+            raise RuntimeError("You have no notes yet. Add a file in the sidebar first, then ask again.")
 
         self.bm25 = bm25s.BM25()
         self.bm25.index(self._tokenize([d.page_content for d in self.docs]), show_progress=False)

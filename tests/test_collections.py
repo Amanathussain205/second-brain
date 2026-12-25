@@ -129,6 +129,10 @@ class CollectionsTest(unittest.TestCase):
         remove_document(self.store, "Work/a.md")
         self.assertFalse((self.raw / "Work").exists())
 
+    def test_without_notes_the_message_says_what_to_do(self):
+        with self.assertRaisesRegex(RuntimeError, "Add a file"):
+            BM25Index(self.store)
+
     def test_collection_names(self):
         self.add("a.md", "one", "Work")
         self.assertEqual(clean_collection_name("  work "), "Work")
