@@ -8,13 +8,19 @@ Answers are grounded in your own documents, with numbered citations back to the 
 
 **Highlights**
 
-- **Hybrid search and reranking:** vector search and BM25, merged with Reciprocal Rank Fusion, then reordered by a cross-encoder.
-- **Measured improvement:** the right section ranks first for **88%** of test questions, up from **67%** with vector search alone (24 questions, see [Evaluation](#evaluation)).
+- **Hybrid search and reranking:** vector search and BM25, merged with Reciprocal Rank Fusion, then refined by a cross-encoder.
+- **Deep search:** plans several searches for a hard question, checks what is missing and searches again.
+- **See the proof:** every PDF citation opens the real page with the exact sentence or table row highlighted.
+- **Checked maths:** the LLM writes Python for calculations, and the code and its result are shown.
+- **Measured improvement:** the right section ranks first for **92%** of test questions, up from **67%** with vector search alone (24 questions, see [Evaluation](#evaluation)).
 - **Checked citations:** any citation to a source that doesn't exist is removed in code.
-- **More than Q&A:** chat memory, whole-document summaries, calculations and charts.
+- **More than Q&A:** live streaming answers, chat memory, whole-document summaries and charts.
+- **Multilingual:** ask in Urdu or Roman Urdu about English notes, and get the answer in your language.
+
+Curious how it works inside? Read [How Second Brain works under the hood](docs/HOW_IT_WORKS.md).
 
 > **Status:** in active development, and runs locally. Ingestion, hybrid search, reranking, cited answers and the chat page all work.
-> Query rewriting, a FastAPI backend and RAGAS evaluation are next. See the [roadmap](#roadmap).
+> A FastAPI backend and RAGAS evaluation are next. See the [roadmap](#roadmap).
 
 ---
 
@@ -57,8 +63,21 @@ I couldn't find this in your notes.
   - Combines vector search (meaning) with BM25 (exact words) using Reciprocal Rank Fusion.
   - Switch back to vector-only with `RETRIEVAL_MODE=vector` in `.env`.
 - **Cross-encoder reranking**
-  - Rereads the top candidates together with the question and reorders them.
+  - Rereads the top candidates, with their titles, together with the question.
+  - Its ranking is merged with the ranking by meaning, so one bad judgement can't decide.
   - Runs on the CPU through ONNX Runtime, without PyTorch. Turn it off with `RERANK=false`.
+- **Deep search** (a switch in the sidebar)
+  - Splits a question into 2 to 4 searches, merges the results fairly, checks for gaps and searches once more.
+  - The steps are fixed in code, so it always takes about 3 LLM requests. The answer lists every search it ran.
+- **Live answers**
+  - Text appears while it is written, and the page shows each step before that.
+- **Highlighted PDF pages**
+  - "Show page" draws the real page and marks only the sentence or table row that proves the answer.
+  - The LLM names the proof, and code checks that those words are really in the source before marking them.
+- **Checked calculations**
+  - The LLM writes Python, which runs in Groq's sandbox. Turn it off with `CODE_CALCULATOR=false`.
+- **Safe model changes**
+  - Each embedding model has its own index. After a change, the app re-indexes your notes at the next start and can continue after an interruption.
 - **Grounded answers**
   - The LLM is restricted to the retrieved sources and must cite them as `[n]`.
   - Citations are checked in code, and any that point to a source that doesn't exist are removed.
@@ -73,7 +92,9 @@ I couldn't find this in your notes.
   - The limit applies inside both searches, before ranking, and also to summaries and chat memory.
 - **Memory**
   - Follow-ups like "explain that more" or "now as a scatter plot" use the recent chat and the passages behind the last answer.
-  - The chat is saved on your computer in `data/chat_history.json`, so it survives a restart. "Clear chat" deletes it.
+- **Chats**
+  - Every launch starts a new chat. Older ones are under "Earlier chats" and can be continued.
+  - Chats are saved on your computer in `data/chats/`. "Delete this chat" removes one for good.
 - **Harder questions**
   - Combines and compares passages, does calculations, and questions wrong assumptions.
   - Conclusions that aren't stated in the notes are marked "My reasoning".
@@ -98,6 +119,8 @@ I couldn't find this in your notes.
 Ingestion:   .md / .txt / .pdf / .docx ─► load ─► split (headers → size) ─► embed (Ollama) ─► Chroma (on disk)
 
 Query:       question ─► vector search + BM25 ─► rank fusion ─► rerank ─► top-k chunks ─► grounded prompt ─► LLM (Groq) ─► answer + sources
+
+Deep search: question ─► plan 2-4 searches ─► run each query ─► merge ─► check for gaps ─► search again ─► answer
 ```
 
 | Module | Responsibility |
@@ -107,20 +130,27 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► rera
 | `src/ingestion/loader.py` | Files → LangChain `Document`s with source metadata |
 | `src/ingestion/docx_reader.py` | Word files → Markdown text, with headings and tables |
 | `src/ingestion/splitter.py` | Markdown header split, then recursive size split |
-| `src/ingestion/embedder.py` | Embedding model factory (Ollama `nomic-embed-text`) |
-| `src/ingestion/store.py` | Chroma collection with idempotent per-file indexing |
+| `src/ingestion/embedder.py` | Embedding model factory (Ollama `bge-m3`) |
+| `src/ingestion/store.py` | Chroma collection with idempotent per-file indexing, and upgrades to a new embedding model |
+| `src/ingestion/pdf_view.py` | Draws a PDF page with the exact proof highlighted |
 | `src/ingestion/documents.py` | Checks, adds, moves and removes single documents, and groups them into collections |
 | `src/retrieval/retriever.py` | Returns the retriever chosen in settings, and limits it to a collection |
 | `src/retrieval/hybrid.py` | BM25 index, rank fusion and the hybrid retriever |
-| `src/retrieval/reranker.py` | Cross-encoder that reorders the candidates |
+| `src/retrieval/reranker.py` | Cross-encoder that refines the ranking |
 | `src/generation/rag.py` | Grounded prompt, LLM call, answer with citations |
+| `src/generation/deep.py` | Deep search: plan, search, check for gaps, search again |
+| `src/generation/evidence.py` | Finds and checks the exact words that prove an answer |
+| `src/textmatch.py` | Finds a quote in a text and widens it to the full sentence or row |
+| `src/generation/events.py` | Reports progress and live text to the page |
 | `src/generation/summary.py` | Reads whole documents for summaries |
-| `src/generation/llm.py` | Creates the chat models and handles usage limits |
+| `src/generation/llm.py` | Creates the chat models, streams answers, runs calculations and handles usage limits |
 | `src/generation/memory.py` | Picks the recent chat and passages a follow-up needs |
 | `src/generation/chat_store.py` | Saves and loads the chat |
 | `src/generation/charts.py` | Checks chart data from the LLM |
 | `src/generation/citations.py` | Checks citations against the real sources |
 | `eval/evaluate_retrieval.py` | Scores retrieval on the test set (hit rate, recall, MRR) |
+| `eval/evaluate_highlights.py` | Checks that exactly the right words are highlighted |
+| `eval/compare_embeddings.py` | Compares embedding models on 45 harder questions |
 
 ## Tech stack
 
@@ -128,13 +158,14 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► rera
 |---|---|---|
 | Language | Python 3.12 | |
 | RAG framework | LangChain (`langchain-core`) | Standard interfaces for documents, retrievers, and chains |
-| Embeddings | Ollama + `nomic-embed-text` (768-dim) | Runs locally on CPU, reads about 8k tokens |
+| Embeddings | Ollama + `bge-m3` (1024-dim) | Runs locally on CPU, multilingual, best in the comparison below |
 | Vector store | Chroma (cosine distance) | Lightweight, persistent, no server needed |
 | Keyword search | `bm25s` | Small, maintained, needs only NumPy |
 | Reranking | `ms-marco-MiniLM-L-6-v2` on ONNX Runtime | 91 MB, runs on CPU without PyTorch |
 | LLM | Groq API: `openai/gpt-oss-120b`, with `openai/gpt-oss-20b` as backup | Fast hosted inference. The backup answers when the main model hits its usage limit |
 | Frontend | Streamlit | A chat page in plain Python |
 | PDF reading | `pypdf` | Small, pure Python |
+| PDF pages as images | `pypdfium2` | The PDF engine of Chrome, with a permissive licence |
 | Word reading | Python standard library | A `.docx` is zipped XML, so no package is needed |
 | Config | pydantic-settings | Typed, validated, `.env`-driven |
 
@@ -148,7 +179,7 @@ Planned: FastAPI, PostgreSQL, RAGAS evaluation.
 - Python 3.12
 - [Ollama](https://ollama.com) installed and running, with the embedding model pulled:
   ```
-  ollama pull nomic-embed-text
+  ollama pull bge-m3
   ```
 - A free [Groq API key](https://console.groq.com/keys)
 
@@ -204,11 +235,13 @@ python -m eval.evaluate_retrieval my-label
 |---|---|---|---|---|---|
 | Vector search only (baseline) | 0.667 | 0.917 | 1.000 | 0.896 | 0.782 |
 | Hybrid: vector + BM25 | 0.708 | 1.000 | 1.000 | 0.931 | 0.837 |
-| Hybrid + reranking, 10 candidates (current default) | 0.875 | 1.000 | 1.000 | 0.931 | 0.931 |
+| Hybrid + reranking, 10 candidates | 0.875 | 1.000 | 1.000 | 0.931 | 0.931 |
 | Hybrid + reranking, 20 candidates | 0.875 | 1.000 | 1.000 | 0.951 | 0.931 |
 | Vector + reranking, 20 candidates | 0.875 | 1.000 | 1.000 | 0.951 | 0.931 |
+| **`bge-m3`, hybrid, reranking merged with vector ranking (current default)** | **0.917** | **1.000** | **1.000** | **0.951** | **0.958** |
 
-On a CPU, reranking adds about 0.4 seconds per question for 10 candidates and 0.9 seconds for 20. Hybrid search alone takes about 0.07 seconds.
+The rows above the last one use `nomic-embed-text`.
+A search takes about 2 seconds on a laptop CPU, most of it for reranking.
 
 - **hit@k:** share of questions with at least one correct section in the top k results.
 - **recall@k:** share of each question's correct sections found in the top k, averaged.
@@ -216,6 +249,17 @@ On a CPU, reranking adds about 0.4 seconds per question for 10 candidates and 0.
 
 The test set is small (24 questions over 3 documents), so one question moves hit@k by about 4 points. Treat small differences as noise.
 The questions are written for the author's own notes, which are not published. To evaluate your own documents, edit `eval/retrieval_testset.json`.
+
+**Harder search test:** `python -m eval.compare_embeddings WORK_FOLDER bge-m3 nomic-embed-text` uses 45 questions on 9 public package guides: other wordings, exact details, typos, Urdu and Roman Urdu. It needs no private files.
+
+| Setup | hit@1 | hit@6 | MRR |
+|---|---|---|---|
+| `nomic-embed-text`, reranker decides (before) | 0.378 | 0.711 | 0.494 |
+| `qwen3-embedding:0.6b`, reranker decides | 0.378 | 0.733 | 0.505 |
+| `bge-m3`, reranker decides | 0.378 | 0.778 | 0.520 |
+| **`bge-m3`, rankings merged (current default)** | **0.578** | **0.756** | **0.647** |
+
+The merged ranking was chosen on these 45 questions and then confirmed on the 24 above.
 
 **Harder questions:** `python -m eval.run_hard_questions my-label` answers 10 multi-part, comparison and calculation questions, and saves the answers next to the points each should cover. They are judged by reading, not by a score.
 
@@ -236,9 +280,12 @@ Second Brain/
 ├── eval/
 │   ├── retrieval_testset.json   # questions and their correct sections
 │   ├── evaluate_retrieval.py
+│   ├── embedding_testset.json   # 45 harder search questions
+│   ├── compare_embeddings.py
 │   ├── hard_testset.json        # tricky questions and the points to cover
 │   ├── run_hard_questions.py
 │   └── results/                 # one JSON file per run
+├── docs/HOW_IT_WORKS.md  # every feature explained in plain words
 ├── tests/
 ├── app.py                # Streamlit chat page
 ├── .streamlit/config.toml
@@ -255,12 +302,15 @@ Second Brain/
   - [x] Retrieval test set and baseline
   - [x] BM25 and hybrid search
   - [x] Cross-encoder reranking
-  - [ ] MMR, query rewriting
+  - [x] Embedding model comparison
+  - [x] Deep search (query decomposition and a gap check)
+  - [ ] MMR
 - [ ] Phase 5: FastAPI backend and PostgreSQL document management
 - [ ] Phase 6: Streamlit frontend (in progress)
   - [x] Chat page with sources
   - [x] Upload and remove `.md`, `.txt`, `.pdf` and `.docx` files
   - [x] Collections
+  - [x] Live answers, highlighted PDF pages, visible calculations
 - [ ] Phase 7: Answer evaluation with RAGAS (faithfulness, answer relevancy)
 - [ ] Phase 8: Hardening and deployment readiness
 
