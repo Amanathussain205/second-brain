@@ -4,7 +4,6 @@ Run from the project root:
     python -m streamlit run app.py
 """
 
-import html
 import logging
 
 import altair as alt
@@ -13,6 +12,9 @@ import httpx
 import pandas as pd
 import streamlit as st
 
+from src.briefing.briefing import Briefing, load_passages
+from src.briefing.changes import describe_change
+from src.briefing.view import mark_quotes, show_briefing
 from src.config import settings
 from src.generation.charts import Chart, split_charts
 from src.generation.chat_store import (
@@ -36,7 +38,7 @@ from src.ingestion.documents import (
     remove_document,
 )
 from src.ingestion.errors import DocumentError
-from src.ingestion.loader import LOADERS
+from src.ingestion.loader import LOADERS, load_file
 from src.ingestion.pdf_view import draw_page, find_pdf
 from src.ingestion.store import get_vector_store, upgrade_index
 from src.retrieval.retriever import get_retriever
@@ -75,10 +77,26 @@ def list_notes() -> dict[str, int]:
     return list_documents(get_vector_store())
 
 
+@st.cache_data(show_spinner=False)
+def list_passages() -> dict:
+    return load_passages(get_vector_store())
+
+
 def reload_notes() -> None:
     """Forget the cached search index, so the next question sees the current notes."""
     load_retriever.clear()
     list_notes.clear()
+    list_passages.clear()
+
+
+def read_saved_text(file_name: str) -> str:
+    """The text of a document that is already in the notes, or "" if there is none."""
+    path = next((p for p in settings.raw_data_dir.rglob("*") if p.is_file() and p.name.lower() == file_name.lower()), None)
+    try:
+        return "\n\n".join(doc.page_content for doc in load_file(path)) if path else ""
+    except Exception:
+        logger.exception("The old version couldn't be read, so it isn't compared with the new one")
+        return ""
 
 
 def as_safe_markdown(text: str) -> str:
@@ -92,7 +110,7 @@ def explain_error(error: Exception) -> str:
         return "Groq rejected your API key. Check GROQ_API_KEY in the .env file, then restart the app."
     if isinstance(error, groq.RateLimitError):
         if "per day" in str(error):
-            return "You've used all of today's free Groq requests. Try again later, or set LLM_MODEL to another model in .env."
+            return "You've used all of today's free Groq requests. About one comes back every 15 minutes."
         return "You've reached Groq's usage limit. Wait a minute, then ask again."
     if isinstance(error, groq.NotFoundError):
         return f"Groq no longer offers the model {settings.llm_model}. Set LLM_MODEL in the .env file."
@@ -140,17 +158,6 @@ def show_pdf_page(source: dict) -> None:
     st.image(image, width="stretch")
 
 
-def show_source_text(source: dict) -> None:
-    """The passage the AI read, with the words that prove the answer marked."""
-    text, position, parts = source["text"], 0, []
-    for quote in sorted(source.get("quotes", []), key=lambda quote: quote["start"]):
-        start, end = quote["start"], quote["start"] + len(quote["text"])
-        if start >= position:
-            parts += [html.escape(text[position:start]), f"<mark>{html.escape(text[start:end])}</mark>"]
-            position = end
-    st.html(f'<div style="white-space: pre-wrap; overflow-wrap: anywhere">{"".join(parts)}{html.escape(text[position:])}</div>')
-
-
 def show_message(message: dict, key: str) -> None:
     with st.chat_message(message["role"]):
         if message.get("error"):
@@ -177,13 +184,15 @@ def show_message(message: dict, key: str) -> None:
                     f"Show page {source['page']}", key=f"page_{key}_{source['number']}", icon=":material/picture_as_pdf:"
                 ):
                     show_pdf_page(source)
-                show_source_text(source)
+                st.html(mark_quotes(source))
         if not message.get("sources") and message["content"] != NOT_FOUND and message.get("kind") != WHICH_NOTE:
             st.warning("This answer cites no source. It may come from earlier in this chat, so check it.")
 
 
 def show_work(message: dict) -> None:
     """What was searched and calculated, so the answer can be checked."""
+    if message.get("spare_model"):
+        st.caption("Answered by the spare model, because the better ones are at their limit. Check any calculations.")
     if searches := message.get("searches"):
         with st.expander(f"Searches: {1 + len(searches['planned']) + len(searches['extra'])}"):
             st.text("\n".join(["Your question", *searches["planned"]]))
@@ -222,10 +231,14 @@ def add_uploads(files: list, replace: bool, collection: str) -> list[tuple[str, 
     notices = []
     for file in files:
         try:
+            before = read_saved_text(file.name) if replace else ""
             count = add_document(get_vector_store(), file.name, file.getvalue(), replace, collection)
             # Look up where it is, because a replaced file stays in its old collection.
             saved = [n for n in list_documents(get_vector_store()) if n.split("/")[-1].lower() == file.name.lower()]
             place = get_collection(saved[0]) if saved else NO_COLLECTION
+            if before and saved:
+                name = saved[0].split("/")[-1]
+                Briefing().add_change(describe_change(name, before, read_saved_text(name), settings.chats_dir))
             where = f" to {place}" if place != NO_COLLECTION else ""
             notices.append(("success", f"Added {file.name}{where} ({count} passage{'s' if count != 1 else ''})."))
         except Exception as error:
@@ -312,6 +325,7 @@ def show_notes_sidebar() -> str | None:
         if st.button("Remove", disabled=name is None):
             try:
                 remove_document(get_vector_store(), name)
+                Briefing().sync(load_passages(get_vector_store()))  # forget its facts too
                 st.session_state["notices"] = [("success", f"Removed {name}.")]
             except Exception as error:
                 logger.exception("Failed to remove %s", name)
@@ -389,6 +403,7 @@ def get_reply(question: str, earlier: list[dict], collection: str | None, deep: 
             "kind": result["kind"],
             "searches": result.get("searches"),
             "calculations": result.get("calculations"),
+            "spare_model": bool(settings.llm_spare_model) and result.get("model") == settings.llm_spare_model,
         }
     except Exception as error:
         logger.exception("Failed to answer a question")
@@ -431,24 +446,44 @@ with st.sidebar:
         delete_chat(get_chat_path(settings.chats_dir, st.session_state["chat_id"]))
         open_chat(None)
         st.rerun()
-    st.caption("Search runs on this computer. Your question, the recent chat and the matching passages are sent to Groq to write the answer. For a summary, the whole file is sent.")
+    st.caption("Search runs on this computer. Your question, the recent chat and the matching passages are sent to Groq to write the answer. For a summary or the briefing, the whole file is sent.")
 
 for number, message in enumerate(messages):
     show_message(message, str(number))
 
-clicked = None
-if not messages:
-    examples = st.empty()
-    with examples.container():
-        st.write("Try one of these:")
+def ask(text: str) -> None:
+    """Ask a question on the next run, as if it had been typed."""
+    st.session_state["asked"] = text
+    st.rerun()
+
+
+hint = "Ask about your notes" if scope is None else f"Ask about: {name_collection(scope)}"
+question_box, start_page = st.empty(), st.empty()
+if messages:
+    question = st.chat_input(hint)
+else:
+    # A box at the bottom of the window makes the page open at its end, but the briefing starts at the top.
+    with question_box.container():
+        question = st.chat_input(hint, key="first_question")
+question = question or st.session_state.pop("asked", None)
+
+if not messages and not question:
+    with start_page.container():
+        try:
+            passages = list_passages()
+            in_scope = {n.split("/")[-1] for n in list_notes() if scope in (None, get_collection(n))}
+            if passages:
+                show_briefing(Briefing(), passages, in_scope, ask, explain_error)
+        except Exception as error:
+            logger.exception("Failed to show the briefing")
+            st.error(f"The briefing couldn't be shown. {explain_error(error)}")
+        st.write("Or try one of these:")
         for example in EXAMPLES:
             if st.button(example):
-                clicked = example
+                ask(example)
 
-question = st.chat_input("Ask about your notes" if scope is None else f"Ask about: {name_collection(scope)}") or clicked or st.session_state.pop("asked", None)
 if question and question.strip():
-    if not messages:
-        examples.empty()
+    question_box.empty()
     messages.append({"role": "user", "content": question.strip(), "collection": scope, "deep": deep})
     show_message(messages[-1], str(len(messages) - 1))
     messages.append({**get_reply(question.strip(), messages[:-1], scope, deep), "collection": scope})

@@ -1,0 +1,218 @@
+{
+ "about": "Made-up documents with planted conflicts and look-alikes that are NOT conflicts. 'tune' was used while building. 'final' was unseen once (3 of 4 conflicts, 0 false alarms) and then used to fix the misses. 'fresh' was written after that, and never used for changes.",
+ "sets": {
+  "tune": {
+   "today": "2026-09-01",
+   "files": {
+    "student_handbook.md": "# Student handbook 2026\n\n## Attendance\nStudents need at least 75% attendance in a course to sit the final exam. Medical leave counts as attendance if the certificate arrives within 7 days.\n\n## Library\nThe library is open from 8 am to 10 pm on weekdays. Undergraduates can borrow 5 books for 14 days. A late book costs 20 rupees a day.\n\n## Fees\nThe tuition fee for the BSc programme is 92,000 rupees per semester. The hostel fee is 41,000 rupees per semester.\n\n## Exams\nMidterm exams count for 30% of the grade and final exams for 50%. A lab course has no midterm exam.",
+    "notice_board.md": "# Notices, September 2026\n\n## Attendance rule\nFrom this semester, a student must have 80% attendance in each course to be allowed into the final exam.\n\n## Fee deadline\nTuition fees must be paid by 14 September 2026. After that date a fine of 2,000 rupees applies.\n\n## Library\nPostgraduates can borrow 10 books for 30 days. The library closes at 10 pm from Monday to Friday.\n\n## Scholarship\nThe Sadiq scholarship pays 50% of the tuition fee. Applications close on 21 September 2026, and the form needs the receipt of the paid tuition fee.",
+    "machine_learning_course.md": "# Machine Learning (CS-401)\n\n## Grading\nIn CS-401 the midterm exam counts for 25% of the grade, the project for 25% and the final exam for 50%.\n\n## Project\nTeams have at most 3 members. The project report is due on 5 November 2026. The report has at most 8 pages.\n\n## Contact\nDr. Imran Qazi teaches the course. Office hours are Tuesday from 2 pm to 4 pm in room B-210.",
+    "my_lecture_notes.md": "# My notes from CS-401\n\n## Week 1\nDr. Qazi said the project teams can have up to 4 people. His office is room B-210.\n\n## Week 3\nMy model gets 99% on the training data but only 71% on new data. I don't know how to fix this.\n\n## Week 4\nThe learning rate was 0.01 in the first run and 0.001 in the second run. The second run was better.",
+    "regularization_article.md": "# Dropout and early stopping\n\nA model that does well on training data and badly on new data is overfitting. Dropout switches off random neurons during training, which reduces overfitting. Early stopping ends the training when the validation error starts to rise.\n\n## Results\nIn our experiment, dropout raised the accuracy on new data from 74% to 82%. The training took 1.5 hours.",
+    "hostel_rules.txt": "Hostel rules\n\nThe hostel gate closes at 11 pm. Guests may stay until 8 pm.\n\nThe hostel fee is 46,000 rupees per semester and includes electricity. Laundry costs 60 rupees per load.\n\nThe hostel library is open from 6 pm to 9 pm. A room is shared by two students.",
+    "old_handbook_2023.md": "# Student handbook 2023\n\n## Fees in 2023\nIn 2023 the tuition fee for the BSc programme was 70,000 rupees per semester.\n\n## Library\nIn 2023 undergraduates could borrow 3 books."
+   },
+   "conflicts": [
+    [
+     "student_handbook.md",
+     "75% attendance",
+     "notice_board.md",
+     "80% attendance"
+    ],
+    [
+     "machine_learning_course.md",
+     "at most 3 members",
+     "my_lecture_notes.md",
+     "up to 4 people"
+    ],
+    [
+     "student_handbook.md",
+     "41,000 rupees",
+     "hostel_rules.txt",
+     "46,000 rupees"
+    ],
+    [
+     "student_handbook.md",
+     "count for 30%",
+     "machine_learning_course.md",
+     "counts for 25%"
+    ]
+   ],
+   "optional": [
+    [
+     "student_handbook.md",
+     "count for 30%",
+     "machine_learning_course.md",
+     "counts for 25%"
+    ]
+   ],
+   "deadlines": {
+    "2026-09-14": "Tuition fees",
+    "2026-09-21": "Applications close",
+    "2026-11-05": "project report"
+   },
+   "links": [
+    [
+     "my_lecture_notes.md",
+     "71% on new data",
+     "regularization_article.md",
+     ""
+    ]
+   ]
+  },
+  "final": {
+   "today": "2026-03-01",
+   "files": {
+    "rental_contract.md": "# Rental contract, Birch Lane 7\n\nThe rent is 640 euros per month and is due on the third working day of each month. The deposit is 1,280 euros. The notice period for the tenant is three months.\n\n## House rules\nPets are not allowed without written permission. Quiet hours are from 10 pm to 7 am. The tenant pays for repairs up to 80 euros.\n\n## Keys\nThe tenant received 3 keys on 1 May 2024.",
+    "landlord_emails.txt": "From the landlord, January 2026\n\nHello, a reminder about the move: your notice period is one month, so tell me in time.\n\nThe heating will be serviced on 18 March 2026 between 9 am and noon. Please be at home.\n\nThe garage costs 55 euros per month if you want it. The rent for the flat upstairs is 710 euros per month.\n\nPlease return all 3 keys when you leave.",
+    "solar_proposal.md": "# Solar roof proposal\n\n## System\nThe system has 14 panels with a total power of 5.6 kW. We expect 5,200 kWh per year. The panels have a warranty of 25 years and the inverter has a warranty of 10 years.\n\n## Price\nThe total price is 9,800 euros including installation. The offer is valid until 31 March 2026.\n\n## Work\nThe installation takes two days.",
+    "solar_datasheet.md": "# Datasheet SunPeak 400\n\nEach panel has a power of 400 W and weighs 21 kg. The product warranty of the panel is 15 years. The panel works from -40 to 85 degrees Celsius.\n\nThe SunPeak 350 is the smaller model, has a power of 350 W and weighs 19 kg.",
+    "solar_call_notes.md": "# Call with the installer\n\nHe said the installation needs 48 hours of work spread over a week. The whole system costs 11,200 euros with installation.\n\nHe expects about 5.2 MWh per year from our roof. My roof is shaded by the chestnut tree in the afternoon, and I don't know if that is a problem.",
+    "shading_guide.md": "# Shade on solar roofs\n\nShade on one panel can lower the output of the whole row. Power optimizers let every panel work on its own, so shade on one panel no longer affects the others. An optimizer costs about 45 euros per panel.",
+    "clinic_letter.txt": "Letter from the clinic, 12 February 2026\n\nTake one tablet of Loratin 10 mg once a day in the evening. The next check is on 24 March 2026 at 8:30 am. Do not eat for 12 hours before the blood test at that check.\n\nYour blood pressure was 128 over 82.",
+    "my_health_notes.md": "# Health\n\nI take Loratin 10 mg twice a day. My sister takes Loratin 5 mg once a day.\n\nIn 2024 my blood pressure was 141 over 90. The clinic is open until 6 pm.\n\nBreakfast with Omar on 24 March 2026 at 7:30 am."
+   },
+   "conflicts": [
+    [
+     "rental_contract.md",
+     "three months",
+     "landlord_emails.txt",
+     "one month"
+    ],
+    [
+     "solar_proposal.md",
+     "warranty of 25 years",
+     "solar_datasheet.md",
+     "15 years"
+    ],
+    [
+     "solar_proposal.md",
+     "9,800 euros",
+     "solar_call_notes.md",
+     "11,200 euros"
+    ],
+    [
+     "clinic_letter.txt",
+     "once a day in the evening",
+     "my_health_notes.md",
+     "twice a day"
+    ],
+    [
+     "clinic_letter.txt",
+     "Do not eat for 12 hours",
+     "my_health_notes.md",
+     "Breakfast with Omar"
+    ]
+   ],
+   "optional": [
+    [
+     "clinic_letter.txt",
+     "Do not eat for 12 hours",
+     "my_health_notes.md",
+     "Breakfast with Omar"
+    ],
+    [
+     "solar_proposal.md",
+     "takes two days",
+     "solar_call_notes.md",
+     "48 hours"
+    ],
+    [
+     "clinic_letter.txt",
+     "24 March 2026 at 8:30",
+     "my_health_notes.md",
+     "Breakfast with Omar"
+    ]
+   ],
+   "deadlines": {
+    "2026-03-18": "heating",
+    "2026-03-31": "offer is valid",
+    "2026-03-24": "check"
+   },
+   "links": [
+    [
+     "solar_call_notes.md",
+     "shaded by the chestnut",
+     "shading_guide.md",
+     ""
+    ]
+   ]
+  },
+  "fresh": {
+   "today": "2026-06-01",
+   "files": {
+    "job_offer.md": "# Job offer, Northwind Studio\n\nYour gross salary is 3,100 dollars per month. The trial period lasts six months. You get 24 days of paid holiday per year.\n\n## Work place\nYou can work from home on two days per week. Office hours are from 9 am to 5 pm.\n\n## Answer\nPlease sign and return the offer by 12 June 2026. We need a copy of your degree certificate with it.",
+    "hr_welcome_guide.md": "# Welcome guide for new employees\n\n## Holidays\nEvery employee gets 21 days of paid holiday per year. Holidays must be requested 3 weeks in advance.\n\n## Trial period\nThe trial period is half a year.\n\n## Home office\nHome office is possible on at most one day per week.\n\n## Interns\nInterns get 10 days of holiday and earn 1,200 dollars per month.",
+    "chat_with_recruiter.txt": "Notes from my call with the recruiter\n\nShe said the salary is 3,400 dollars per month before tax. The team has 12 people. My first day would be 1 July 2026.\n\nI don't know where to get my degree certificate, because the university office only answers letters.",
+    "graduation_info.md": "# After your graduation\n\nThe degree certificate can be ordered online in the student portal and arrives within 5 working days. A certified copy costs 8 dollars.\n\nThe graduation ceremony is on 1 July 2026 at 11 am in the main hall.\n\nThe student account is closed 90 days after graduation.",
+    "bakery_recipe_book.md": "# Sourdough bread\n\nBake the bread at 240 degrees for 45 minutes. The dough rests for 12 hours in the fridge.\n\n# Baguette\n\nBake the baguettes at 250 degrees for 22 minutes. The dough rests for 2 hours.",
+    "my_baking_notes.md": "# Baking notes\n\nGrandma's sourdough: bake at 240 degrees for three quarters of an hour. She lets the dough rest for 12 hours.\n\nMy last baguettes were flat and dense. I have no idea why.\n\nThe oven needs 25 minutes to heat up.",
+    "dough_article.md": "# Why bread turns out flat\n\nBread stays flat and dense when the dough rested too short or the yeast was old. Let the dough rest until it has doubled in size.",
+    "car_manual.md": "# Car manual, Lyra 1.4\n\nThe oil must be changed every 15,000 km. Tyre pressure is 2.3 bar in front and 2.1 bar in the back. With a full load the pressure in the back is 2.6 bar.\n\nThe tank holds 45 litres.",
+    "garage_invoice_2026.txt": "Garage invoice, 4 May 2026\n\nOil changed at 61,200 km. The next oil change is due after 10,000 km. Tyre pressure set to 2.3 bar in front.\n\nTotal: 184 dollars. Please pay by 18 June 2026.\n\nThe technical inspection expires on 30 June 2026.",
+    "garage_invoice_2024.txt": "Garage invoice, 9 April 2024\n\nOil changed at 38,900 km. Total in 2024: 139 dollars.",
+    "gym_contract.md": "# Gym contract\n\nThe monthly fee is 29 dollars. The contract runs for 12 months and can be cancelled 4 weeks before it ends. Members under 18 pay 19 dollars per month.",
+    "gym_flyer.txt": "Summer at the gym\n\nMembers can cancel at any time without a notice period. The sauna is open until 9 pm. A personal trainer costs 40 dollars per hour."
+   },
+   "conflicts": [
+    [
+     "job_offer.md",
+     "24 days of paid",
+     "hr_welcome_guide.md",
+     "21 days of paid"
+    ],
+    [
+     "job_offer.md",
+     "two days per week",
+     "hr_welcome_guide.md",
+     "at most one day"
+    ],
+    [
+     "job_offer.md",
+     "3,100 dollars",
+     "chat_with_recruiter.txt",
+     "3,400 dollars"
+    ],
+    [
+     "chat_with_recruiter.txt",
+     "1 July 2026",
+     "graduation_info.md",
+     "1 July 2026"
+    ],
+    [
+     "car_manual.md",
+     "every 15,000 km",
+     "garage_invoice_2026.txt",
+     "after 10,000 km"
+    ],
+    [
+     "gym_contract.md",
+     "4 weeks before",
+     "gym_flyer.txt",
+     "at any time"
+    ]
+   ],
+   "optional": [],
+   "deadlines": {
+    "2026-06-12": "offer",
+    "2026-06-18": "invoice",
+    "2026-06-30": "inspection",
+    "2026-07-01": "first day"
+   },
+   "links": [
+    [
+     "chat_with_recruiter.txt",
+     "degree certificate",
+     "graduation_info.md",
+     "ordered online"
+    ],
+    [
+     "my_baking_notes.md",
+     "flat and dense",
+     "dough_article.md",
+     "flat and dense"
+    ]
+   ]
+  }
+ }
+}
