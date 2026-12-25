@@ -1,11 +1,20 @@
 # Second Brain
 
-An AI-powered personal knowledge base built with Retrieval-Augmented Generation (RAG).
-Drop your notes into a folder, index them, and ask questions in plain language.
-Every answer comes only from your own documents, with numbered citations back to the exact file and section.
+**Chat with your own documents, and check the source behind every answer.**
 
-> **Status:** Phases 1 to 3 of 8 are complete: foundation, document ingestion, and a basic RAG pipeline.
-> A retrieval test set and baseline are in place, and advanced retrieval is in progress. See the roadmap below.
+Second Brain is a personal knowledge assistant built with advanced Retrieval-Augmented Generation (RAG).
+Add your notes, PDFs or Word files and ask questions in plain language.
+Answers are grounded in your own documents, with numbered citations back to the exact file and section or page.
+
+**Highlights**
+
+- **Hybrid search and reranking:** vector search and BM25, merged with Reciprocal Rank Fusion, then reordered by a cross-encoder.
+- **Measured improvement:** the right section ranks first for **88%** of test questions, up from **67%** with vector search alone (24 questions, see [Evaluation](#evaluation)).
+- **Checked citations:** any citation to a source that doesn't exist is removed in code.
+- **More than Q&A:** chat memory, whole-document summaries, calculations and charts.
+
+> **Status:** in active development, and runs locally. Ingestion, hybrid search, reranking, cited answers and the chat page all work.
+> Query rewriting, a FastAPI backend and RAGAS evaluation are next. See the [roadmap](#roadmap).
 
 ---
 
@@ -37,8 +46,8 @@ I couldn't find this in your notes.
 ## Features (so far)
 
 - **Document ingestion**
-  - Loads Markdown and text files.
-  - Splits them by headings first, then by size.
+  - Loads Markdown, text, PDF and Word files.
+  - Splits by headings where the file has them, then by size.
   - Embeds each chunk locally.
   - Stores everything in a persistent vector database.
 - **Idempotent indexing**
@@ -83,7 +92,7 @@ I couldn't find this in your notes.
 ## Architecture
 
 ```
-Ingestion:   data/raw/*.md ─► load ─► split (headers → size) ─► embed (Ollama) ─► Chroma (on disk)
+Ingestion:   .md / .txt / .pdf / .docx ─► load ─► split (headers → size) ─► embed (Ollama) ─► Chroma (on disk)
 
 Query:       question ─► vector search + BM25 ─► rank fusion ─► rerank ─► top-k chunks ─► grounded prompt ─► LLM (Groq) ─► answer + sources
 ```
