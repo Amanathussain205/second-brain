@@ -68,6 +68,9 @@ I couldn't find this in your notes.
 - **Measured retrieval quality**
   - A fixed set of 24 questions, each labelled with the sections that answer it.
   - Every run saves its scores together with the settings that produced them.
+- **Collections**
+  - Group documents, e.g. "University" or "Work", and ask about one group only.
+  - The limit applies inside both searches, before ranking, and also to summaries and chat memory.
 - **Memory**
   - Follow-ups like "explain that more" or "now as a scatter plot" use the recent chat and the passages behind the last answer.
   - The chat is saved on your computer in `data/chat_history.json`, so it survives a restart. "Clear chat" deletes it.
@@ -106,8 +109,8 @@ Query:       question ─► vector search + BM25 ─► rank fusion ─► rera
 | `src/ingestion/splitter.py` | Markdown header split, then recursive size split |
 | `src/ingestion/embedder.py` | Embedding model factory (Ollama `nomic-embed-text`) |
 | `src/ingestion/store.py` | Chroma collection with idempotent per-file indexing |
-| `src/ingestion/documents.py` | Checks, adds and removes single documents |
-| `src/retrieval/retriever.py` | Returns the retriever chosen in settings |
+| `src/ingestion/documents.py` | Checks, adds, moves and removes single documents, and groups them into collections |
+| `src/retrieval/retriever.py` | Returns the retriever chosen in settings, and limits it to a collection |
 | `src/retrieval/hybrid.py` | BM25 index, rank fusion and the hybrid retriever |
 | `src/retrieval/reranker.py` | Cross-encoder that reorders the candidates |
 | `src/generation/rag.py` | Grounded prompt, LLM call, answer with citations |
@@ -257,6 +260,7 @@ Second Brain/
 - [ ] Phase 6: Streamlit frontend (in progress)
   - [x] Chat page with sources
   - [x] Upload and remove `.md`, `.txt`, `.pdf` and `.docx` files
+  - [x] Collections
 - [ ] Phase 7: Answer evaluation with RAGAS (faithfulness, answer relevancy)
 - [ ] Phase 8: Hardening and deployment readiness
 
