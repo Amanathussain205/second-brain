@@ -5,6 +5,7 @@ import groq
 import httpx
 from langchain_core.documents import Document
 
+from src.config import settings
 from src.generation import rag
 from src.generation.events import Listener
 from src.generation.llm import Reply
@@ -49,7 +50,7 @@ class WriteAnswerTest(unittest.TestCase):
                 raise groq.BadRequestError("bad tool call", response=httpx.Response(400, request=httpx.Request("POST", "https://example.test")), body=None)
             return Reply("Yes [1].", True)
 
-        with patch.object(rag, "stream_reply", fake):
+        with patch.object(rag, "stream_reply", fake), patch.dict(settings.__dict__, code_calculator=True):
             self.assertEqual(rag.write_answer(VALUES, 1).text, "Yes [1].")
         self.assertEqual(used, [True, False])
 

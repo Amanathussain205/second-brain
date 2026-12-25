@@ -202,7 +202,7 @@ def write_answer(values: dict, source_count: int = 0, listener: Listener | None 
         """Take the hidden evidence out. An answer cut off inside it is still a complete answer."""
         answer, quotes = split_evidence(reply.text)
         cut_in_evidence = answer != reply.text.strip()
-        return Reply(answer, reply.complete or cut_in_evidence, reply.calculations, quotes)
+        return Reply(answer, reply.complete or cut_in_evidence, reply.calculations, quotes, reply.model)
 
     first = finish(ask(values))
     text = first.text
@@ -308,6 +308,7 @@ def answer_question(
         "sources": cited_sources,
         "kind": "answer",
         "calculations": reply.calculations,
+        "model": reply.model,
         "searches": trace,
     }
 

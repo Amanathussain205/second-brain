@@ -66,9 +66,21 @@ class Settings(BaseSettings):
     deep_context_tokens: int = 3300  # passages per request; with the reply it must stay under 8,000 a minute
     deep_memory_max_chars: int = 2000
 
+    # --- Briefing: conflicts, dates and links ---
+    briefing_file: Path = PROJECT_ROOT / "data" / "briefing.json"
+    # A weaker model misses conflicts, and the result is saved. So LLM_MODEL doesn't change these.
+    briefing_model: str = "openai/gpt-oss-120b"
+    briefing_backup_model: str | None = "openai/gpt-oss-20b"  # for reading and sorting, never for the last check
+    briefing_max_tokens: int = 3000
+    facts_part_tokens: int = 2000  # text per request; its facts take about as many tokens again
+    pair_similarity: float = 0.55  # facts less alike than this are never compared
+    same_subject: float = 0.75  # facts from two notes this alike in subject always get the strict check
+    pairs_per_fact: int = 3  # each request counts: Groq's free limit is 100 a day per model
+    max_pairs: int = 160  # most new comparisons in one go, the most alike first
+
     # --- Whole-document summaries ---
     summary_part_tokens: int = 4500  # text per request; Groq's free limit is 8,000 tokens a minute
-    # gpt-oss models can spend the whole reply limit on hidden reasoning. Set to None for models without it.
+    # gpt-oss models can spend the whole reply limit on hidden reasoning. See also adapt_options in llm.py.
     summary_reasoning_effort: str | None = "low"
     summary_max_parts: int = 12  # about 100 pages; longer documents are read only partly
 
@@ -77,6 +89,8 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     llm_model: str = "openai/gpt-oss-120b"
     llm_fallback_model: str | None = "openai/gpt-oss-20b"  # used when llm_model hits its usage limit
+    # Answers questions when both others are at their limit. Weaker, and it can't use the calculator.
+    llm_spare_model: str | None = "qwen/qwen3.8-27b"
     llm_temperature: float = 0.0  # 0 = most deterministic, best for factual answers
     code_calculator: bool = True  # lets the model run Python on Groq's servers for calculations
     llm_max_tokens: int = 3000  # stops a runaway answer from using up the whole limit

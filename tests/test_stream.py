@@ -16,7 +16,7 @@ def chunk(text="", reason=None, tools=None):
 
 
 class StreamReplyTest(unittest.TestCase):
-    def run_stream(self, chunks, calculator=True):
+    def run_stream(self, chunks, calculator=True, model="openai/gpt-oss-120b"):
         self.options, self.seen = [], []
 
         class FakeLLM:
@@ -27,7 +27,7 @@ class StreamReplyTest(unittest.TestCase):
                         raise item
                     yield item
 
-        with patch.object(llm, "get_llm", lambda effort: FakeLLM()):
+        with patch.object(llm, "get_answer_models", lambda: [model]), patch.object(llm, "create_llm", lambda *args, **kwargs: FakeLLM()):
             return llm.stream_reply("prompt", self.seen.append, calculator=calculator)
 
     def test_text_grows_and_calculation_is_joined(self):
@@ -51,6 +51,8 @@ class StreamReplyTest(unittest.TestCase):
 
     def test_calculator_is_only_sent_when_asked_for(self):
         self.run_stream([chunk("Hi", "stop")], calculator=False)
+        self.assertEqual(self.options, [{}])
+        self.run_stream([chunk("Hi", "stop")], model="qwen/qwen3.8-27b")  # can't run Python
         self.assertEqual(self.options, [{}])
 
 
