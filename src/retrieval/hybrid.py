@@ -8,6 +8,7 @@ chunk 1 / (rrf_k + rank) points, and the points are summed.
 import logging
 
 import bm25s
+import numpy as np
 from langchain_chroma import Chroma
 from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
@@ -17,6 +18,11 @@ from src.config import settings
 from src.ingestion.store import get_vector_store
 
 logging.getLogger("bm25s").setLevel(logging.WARNING)  # it logs at DEBUG by default
+
+
+def source_filter(sources: list[str] | None) -> dict | None:
+    """Chroma filter for chunks of these files."""
+    return None if sources is None else {"source": {"$in": sources}}
 
 
 class BM25Index:
@@ -45,10 +51,14 @@ class BM25Index:
         """Lowercase, split into words and drop common words such as 'the'."""
         return bm25s.tokenize(texts, stopwords="en", show_progress=False)
 
-    def search(self, query: str, k: int) -> list[Document]:
+    def search(self, query: str, k: int, sources: list[str] | None = None) -> list[Document]:
         """Return up to k chunks that share at least one word with the query."""
+        mask = None
+        if sources is not None:  # other files score 0, so they can't take a place in the top k
+            allowed = set(sources)
+            mask = np.array([d.metadata["source"] in allowed for d in self.docs], dtype=np.float32)
         positions, scores = self.bm25.retrieve(
-            self._tokenize([query]), k=min(k, len(self.docs)), show_progress=False
+            self._tokenize([query]), k=min(k, len(self.docs)), show_progress=False, weight_mask=mask
         )
         return [self.docs[i] for i, score in zip(positions[0], scores[0]) if score > 0]
 
@@ -72,12 +82,13 @@ class HybridRetriever(BaseRetriever):
     k: int
     candidates: int  # how many chunks each search contributes before merging
     rrf_k: int
+    sources: list[str] | None = None  # search only these files
 
     def _get_relevant_documents(
         self, query: str, *, run_manager: CallbackManagerForRetrieverRun
     ) -> list[Document]:
-        by_meaning = self.store.similarity_search(query, k=self.candidates)
-        by_keyword = self.keyword_index.search(query, k=self.candidates)
+        by_meaning = self.store.similarity_search(query, k=self.candidates, filter=source_filter(self.sources))
+        by_keyword = self.keyword_index.search(query, k=self.candidates, sources=self.sources)
         return reciprocal_rank_fusion([by_meaning, by_keyword], self.rrf_k)[: self.k]
 
 

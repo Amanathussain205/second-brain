@@ -2,6 +2,7 @@
 
 A message is a dict: {"role": "user" | "assistant", "content": str}. Assistant
 messages may also have "sources" (list of dicts with a chunk "id") and "error".
+"collection" says where the question was asked. None or missing means all notes.
 
 Follow-ups are handled without asking the LLM to rewrite the question, because
 that would double the number of requests, and hosted free tiers limit those.
@@ -10,6 +11,13 @@ that would double the number of requests, and hosted free tiers limit those.
 from src.generation.citations import remove_citations
 
 TURNS_WITH_SOURCES = 3  # how far back a follow-up can reuse an answer's passages
+
+
+def messages_in_collection(messages: list[dict], collection: str | None) -> list[dict]:
+    """The chat a question may build on. Answers from elsewhere could hold other notes' facts."""
+    if collection is None:
+        return messages
+    return [m for m in messages if m.get("collection") == collection]
 
 
 def complete_turns(messages: list[dict]) -> list[tuple[dict, dict]]:

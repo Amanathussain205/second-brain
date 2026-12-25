@@ -19,11 +19,12 @@ from src.config import settings
 from src.generation.charts import CHART_INSTRUCTIONS
 from src.generation.citations import clean_citations
 from src.generation.llm import get_llm
-from src.generation.memory import last_question, recent_history, recent_source_ids
+from src.generation.memory import last_question, messages_in_collection, recent_history, recent_source_ids
 from src.generation.summary import Progress, ask_which, find_documents, full_request, summarize
-from src.ingestion.documents import list_documents
+from src.ingestion.documents import get_source, list_documents
+from src.ingestion.errors import DocumentError
 from src.ingestion.store import get_vector_store
-from src.retrieval.retriever import get_retriever
+from src.retrieval.retriever import get_retriever, limit_to_sources
 
 logger = logging.getLogger(__name__)
 
@@ -137,8 +138,13 @@ def add_rest_of_small_file(docs: list[Document]) -> list[Document]:
     return whole + others[: max(0, settings.max_context_chunks - len(whole))]
 
 
-def find_context(question: str, messages: list[dict], retriever: BaseRetriever) -> list[Document]:
-    """Find passages for a question that may only make sense together with the earlier chat."""
+def find_context(
+    question: str, messages: list[dict], retriever: BaseRetriever, sources: list[str] | None = None
+) -> list[Document]:
+    """Find passages for a question that may only make sense together with the earlier chat.
+
+    sources are the files the answer may use. None means all.
+    """
     found = retriever.invoke(question)
     previous = last_question(messages)
     if previous is None:
@@ -148,6 +154,7 @@ def find_context(question: str, messages: list[dict], retriever: BaseRetriever) 
     # passages and search with the last question in front.
     ids = recent_source_ids(messages, limit=4)
     carried = get_vector_store().get_by_ids(ids) if ids else []  # skips removed notes
+    carried = [doc for doc in carried if sources is None or doc.metadata["source"] in sources]
     together = retriever.invoke(f"{previous}\n{question}")
 
     # Take turns between the three lists, so none of them is crowded out.
@@ -190,22 +197,30 @@ def answer_question(
     retriever: BaseRetriever | None = None,
     messages: list[dict] | None = None,
     progress: Progress | None = None,
+    collection: str | None = None,
 ) -> dict:
     """Run the full RAG flow and return the answer plus the sources it cites.
 
     messages is the chat before this question (see memory.py). Long-running apps
     should pass a retriever they keep, because creating one is slow. progress is
-    called while a long document is being read.
+    called while a long document is being read. With a collection, only its documents
+    and the chat about them are used. None means everything.
     """
-    messages = messages or []
-    names = list(list_documents(get_vector_store()))
+    messages = messages_in_collection(messages or [], collection)
+    names = list(list_documents(get_vector_store(), collection))
+    if not names:
+        raise DocumentError("There are no notes here yet. Add a file first.")
     whole_documents = find_documents(question, names, messages)
     if whole_documents is not None:
         if not whole_documents:
             return ask_which(names)
         return summarize(full_request(question, messages), whole_documents, get_location, progress)
 
-    docs = find_context(question, messages, retriever or get_retriever())
+    retriever, sources = retriever or get_retriever(), None
+    if collection is not None:
+        sources = [get_source(name) for name in names]
+        retriever = limit_to_sources(retriever, sources)
+    docs = find_context(question, messages, retriever, sources)
     logger.info("Retrieved %d chunks", len(docs))
 
     raw_answer = write_answer(
