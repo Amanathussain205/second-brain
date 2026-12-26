@@ -13,7 +13,7 @@ from src.briefing import compare
 from src.briefing.briefing import Briefing
 from src.briefing.changes import compare_versions, find_outdated_answers, split_sentences
 from src.briefing.compare import are_different_years, find_pairs, get_upcoming, has_proof, is_confirmed, next_date
-from src.briefing.facts import check_fact, get_numbers, group_passages, parse_json_list, read_facts
+from src.briefing.facts import check_fact, drop_repeats, get_numbers, group_passages, parse_json_list, read_facts
 from src.generation.chat_store import get_chat_path, save_chat
 
 
@@ -56,18 +56,32 @@ class FactsTest(unittest.TestCase):
         self.assertEqual(parse_json_list("sorry", "facts"), [])
         self.assertEqual(parse_json_list('{"facts": null}', "facts"), [])
 
-    def test_a_reply_that_is_too_long_is_split_in_two(self):
-        calls = []
+    def read(self, texts, replies):
+        """replies: for each request, the ids that get a fact, and whether the reply is complete."""
+        asked, replies = [], list(replies)
 
         def ask(prompt, models, *_):
-            text = prompt.to_messages()[1].content
-            calls.append(text)
-            quote = "A is 1." if "A is 1." in text else "B is 2."
-            return json.dumps({"facts": [{"id": 1, "about": quote[0], "value": quote[-2], "quote": quote}]}), text.count("<passage") == 1
+            shown = [t for t in texts if t in prompt.to_messages()[1].content]
+            asked.append(shown)
+            ids, complete = replies.pop(0)
+            return json.dumps({"facts": [{"id": i, "about": "x", "value": "", "quote": shown[i - 1]} for i in ids]}), complete
 
         with patch("src.briefing.facts.ask_patiently", ask):
-            facts = read_facts([passage("A is 1."), passage("B is 2.", index=1)])
-        self.assertEqual(([f["about"] for f in facts], len(calls)), (["A", "B"], 3))
+            facts = read_facts([passage(text, index=n) for n, text in enumerate(texts)])
+        return drop_repeats(facts), asked
+
+    def test_skipped_passages_are_read_again(self):
+        texts = ["Ann is 1.", "Bob is 2.", "Cat is 3."]
+        facts, asked = self.read(texts, [([1], True), ([1, 2], True)])
+        self.assertEqual(([f["quote"]["text"] for f in facts], asked[1:]), (texts, [texts[1:]]))
+        facts, asked = self.read(texts, [([1], True), ([], True)])  # nothing there, so it stops asking
+        self.assertEqual((len(facts), len(asked)), (1, 2))
+
+    def test_a_reply_that_is_cut_off_continues_at_the_unfinished_passage(self):
+        texts = ["Ann is 1.", "Bob is 2.", "Cat is 3."]
+        facts, asked = self.read(texts, [([1, 2], False), ([1, 2], True)])
+        self.assertEqual(([f["quote"]["text"] for f in facts], asked[1:]), (texts, [texts[1:]]))
+        self.assertEqual(len(self.read(texts[:2], [([], False), ([1], True), ([1], True)])[0]), 2)
 
     def test_numbers(self):
         self.assertEqual(get_numbers("41,000 and 41 000 and 2.3 in 2026"), {"41000", "2.3", "2026"})
@@ -87,6 +101,8 @@ class CompareTest(unittest.TestCase):
         now, then = fact(quote="The fee is 5.", section="Handbook 2026"), fact(quote="In 2023 the fee was 4.")
         self.assertTrue(are_different_years(now, then))
         self.assertFalse(are_different_years(now, fact(quote="The fee is 6.", section="Notices 2025")))  # only headings differ
+        self.assertTrue(are_different_years(fact(quote="It was 128."), fact(quote="In 2024 it was 141.")))  # history
+        self.assertFalse(are_different_years(fact(quote="It is 128."), fact(quote="From 2090 it is 141.")))
 
     def test_an_excuse_needs_words_from_both_texts(self):
         a, b = fact(quote="Members pay 29."), fact(quote="Members under 18 pay 19.")
@@ -124,6 +140,22 @@ class CompareTest(unittest.TestCase):
         facts = [fact("a.md", "The fee is 5."), fact("b.md", "The fee is 6.")]
         found, prompts = self.run_compare(None, [real], facts, {}, alike=1)
         self.assertEqual((len(found), len(prompts)), (1, 1))
+
+    def test_a_problem_and_its_explanation_are_a_link(self):
+        facts = [fact("a.md", "Black spots, I don't know why.", kind="problem"), fact("b.md", "Black spots come from drought.")]
+        solves = {"relation": "solves", "title": "Spots", "why": "Water it."}
+        self.assertEqual(self.run_compare(None, [solves], facts, {}, alike=1)[0][0]["verdict"], "link")
+
+    def test_one_date_in_two_notes_does_not_prove_another_conflict(self):
+        a, b = (fact(f, "Launch: 3 May 2027.", kind="event", date="2027-05-03") for f in ("a.md", "b.md"))
+        self.assertFalse(is_confirmed("conflict", {"relation": "contradiction", "why": "Priya or Tomas?"}, a, b))
+
+    def test_a_clash_needs_two_events_on_one_day(self):
+        exam, trip = (fact(f, q, kind="event", date="2026-07-01") for f, q in (("a.md", "Exam"), ("b.md", "Trip")))
+        clash = {"relation": "clash", "title": "1 July", "why": "Exam and trip on one day."}
+        self.assertEqual(len(self.run_compare(None, [clash], [exam, trip], {})[0]), 1)  # goes straight to the check
+        self.assertFalse(is_confirmed("conflict", clash, exam, {**trip, "date": "2026-07-02"}))
+        self.assertFalse(is_confirmed("conflict", clash, exam, {**trip, "kind": "deadline"}))
 
     def test_upcoming_dates(self):
         today = date(2026, 9, 1)

@@ -70,9 +70,10 @@ class Settings(BaseSettings):
     briefing_file: Path = PROJECT_ROOT / "data" / "briefing.json"
     # A weaker model misses conflicts, and the result is saved. So LLM_MODEL doesn't change these.
     briefing_model: str = "openai/gpt-oss-120b"
-    briefing_backup_model: str | None = "openai/gpt-oss-20b"  # for reading and sorting, never for the last check
+    briefing_backup_model: str | None = "openai/gpt-oss-20b"  # only for sorting
     briefing_max_tokens: int = 3000
-    facts_part_tokens: int = 2000  # text per request; its facts take about as many tokens again
+    facts_part_tokens: int = 1000  # text per request; the facts of a dense text take 4 times as many tokens
+    facts_max_tokens: int = 4000  # with the prompt and the text it must stay under 8,000 a minute
     pair_similarity: float = 0.55  # facts less alike than this are never compared
     same_subject: float = 0.75  # facts from two notes this alike in subject always get the strict check
     pairs_per_fact: int = 3  # each request counts: Groq's free limit is 100 a day per model

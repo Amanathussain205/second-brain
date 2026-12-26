@@ -159,12 +159,26 @@ def read_facts(passages: list[Document]) -> list[dict]:
         f'section="{" > ".join(filter(None, [p.metadata.get("h1"), p.metadata.get("h2")]))}">\n{p.page_content}\n</passage>'
         for i, p in enumerate(passages, start=1)
     )
-    models = [m for m in (settings.briefing_model, settings.briefing_backup_model) if m]
-    reply, complete = ask_patiently(FACTS_PROMPT.invoke({"passages": text}), models, "low", settings.briefing_max_tokens)
-    if not complete and len(passages) > 1:  # too many facts for one reply
+    # Only the strong model reads. The light one sometimes stops halfway and says that it is done.
+    reply, complete = ask_patiently(
+        FACTS_PROMPT.invoke({"passages": text}), [settings.briefing_model], "low", settings.facts_max_tokens
+    )
+    items = parse_json_list(reply, "facts")
+    ids = [int(str(item.get("id"))) for item in items if str(item.get("id")).isdigit()]
+    done = set(ids)
+    if not complete and len(done) > 1:
+        done.discard(ids[-1])  # the reply stopped in the middle of this passage
+    facts = [fact for item in items if (fact := check_fact(item, passages))]
+
+    # A passage without facts was perhaps skipped, so ask for those again. Each round has fewer passages.
+    missing = [p for i, p in enumerate(passages, start=1) if i not in done]
+    if missing and len(missing) < len(passages):
+        logger.info("Reading %d of %d passages again", len(missing), len(passages))
+        return facts + read_facts(missing)
+    if not complete and len(passages) > 1:
         half = len(passages) // 2
         return read_facts(passages[:half]) + read_facts(passages[half:])
-    return [fact for item in parse_json_list(reply, "facts") if (fact := check_fact(item, passages))]
+    return facts
 
 
 def drop_repeats(facts: list[dict]) -> list[dict]:

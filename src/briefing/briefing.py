@@ -22,7 +22,7 @@ from src.config import settings
 
 logger = logging.getLogger(__name__)
 
-VERSION = 1  # raise this when facts are read differently, so that all notes are read again
+VERSION = 2  # raise this when facts are read differently, so that all notes are read again
 
 
 def load_passages(store: Chroma) -> dict[str, list[Document]]:
