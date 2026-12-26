@@ -185,7 +185,8 @@ Each note is read once, and only again if its text changes.
 ### Reading facts
 The LLM reads a note and lists its facts: what it is about, who it applies to, the value, the date and
 the exact words that prove it. Then code checks every fact. If the words or the numbers are not really
-in the note, the fact is dropped. So an invented fact can't cause a false alarm.
+in the note, the fact is dropped. So an invented fact can't cause a false alarm. A passage that
+came back without any facts is read again, because a model sometimes skips part of a long text.
 — `src/briefing/facts.py`
 
 ### "Your notes disagree"
@@ -201,7 +202,8 @@ with three layers:
    two different cases", it must copy the words that prove it from *both* notes. Code looks those words
    up. An excuse without proof doesn't count, and it is asked again.
 
-Code also throws out pairs about different years, and explanations that don't use the numbers in the
+Two events on the same day go straight to layer 3, because they can clash whatever they are about.
+Code also throws out pairs about different years, history ("in 2024 it was ..."), and explanations that don't use the numbers in the
 marked sentences.
 
 *Why so strict?* After a few false alarms, nobody reads alerts any more.
@@ -219,6 +221,25 @@ needed for a date. "Same topic" isn't enough. — `src/briefing/compare.py`
 When you replace a file, the old and new text are compared sentence by sentence. No LLM is involved,
 so nothing is invented. Every saved answer also remembers the words that proved it. If those words are
 gone from the new version, the app lists that answer as outdated. — `src/briefing/changes.py`
+
+### How well does it work?
+I planted conflicts in made-up documents, next to look-alikes that are *not* conflicts (another year,
+another person, 48 hours and two days). Each set was written before its first run. "First run" is the
+honest number, because the causes of the mistakes were fixed after it.
+
+| Test set | Conflicts found, first run | False alarms, first run |
+|---|---|---|
+| 8 documents | 3 of 4 | 0 of 3 alerts |
+| 12 documents | 2 of 6 | 0 of 2 alerts |
+| 12 other documents | 5 of 5 | 2 of 7 alerts |
+
+The 2 of 6 came from a bug: most of the documents were silently skipped. With that fixed, all three sets
+found every conflict. A later run in the app, on 7 notes, still gave 2 false alarms in 5 alerts. Those
+causes are fixed too, but the sets have not been measured again since. So expect a wrong alert now and
+then ("Not a conflict" removes it).
+
+**Limits:** these are short, clean, English documents, and only 15 conflicts. Long or messy files will do
+worse. The LLM is not fully predictable, so two runs can differ. — `eval/evaluate_briefing.py`
 
 ## Part 5: How we know that it works
 

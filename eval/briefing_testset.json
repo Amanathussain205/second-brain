@@ -213,6 +213,77 @@
      "flat and dense"
     ]
    ]
+  },
+    "unseen": {
+      "today": "2027-02-01",
+      "files": {
+        "choir_rules.md": "# City choir, rules 2027\n\nRehearsals are on Tuesdays from 7 pm to 9 pm in St. Anne's hall. The membership fee is 120 euros per year. Students pay 60 euros per year.\n\nMembers who miss more than three rehearsals cannot sing in the spring concert.",
+        "choir_newsletter.txt": "Choir newsletter, January 2027\n\nThe spring concert is on 20 March 2027 at 6 pm. Please note that rehearsals start at 7:30 pm on Tuesdays.\n\nThe yearly fee of 120 euros must be paid by 15 February 2027.\n\nIn 2024 the fee was 90 euros.",
+        "my_calendar_notes.md": "# Plans\n\n- 20 March 2027: flight to Lisbon at 3 pm, already paid\n- 6 April 2027: tax return must be sent\n\nI can never remember which vaccinations I need for the trip in autumn.",
+        "travel_clinic.md": "# Travel clinic\n\nFor Kenya, a yellow fever vaccination is needed at least 10 days before arrival. The consultation costs 35 euros.\n\nOpening hours: Monday to Thursday, 8 am to noon.",
+        "trip_kenya.md": "# Autumn trip\n\nWe fly to Kenya on 2 October 2027. The safari costs 1,450 euros per person. The group has 8 people.",
+        "safari_invoice.txt": "Invoice 7731\n\nKenya safari in October 2027, price per person: 1,540 euros. A deposit of 300 euros per person is due on 1 March 2027.",
+        "tomato_book.md": "# Growing tomatoes\n\nPlant tomatoes at least 60 cm apart. Water them in the morning. Black spots at the bottom of the fruit come from too little calcium, and regular watering prevents them.\n\nCherry tomatoes need 5 hours of sun, large tomatoes need 8 hours.",
+        "garden_diary.md": "# Garden diary 2026\n\nMy tomatoes got black spots at the bottom and I don't know why. I planted them 60 cm apart.\n\nThe basil grew well in the shade.",
+        "server_runbook.md": "# Backup runbook\n\nBackups run every night at 2 am. Backups are kept for 30 days. The database port is 5432.\n\nOnly the operations team may restore a backup.",
+        "server_audit.md": "# Audit, December 2026\n\nWe checked the backup server. Backups older than 14 days are deleted automatically. Backups start at 02:00 each night.\n\nThe test server keeps its backups for 7 days.",
+        "meeting_minutes.txt": "Minutes, 25 January 2027\n\nDecision: Priya leads the website project. The launch is on 3 May 2027. The budget is 18,000 euros.",
+        "project_plan.md": "# Website project\n\nProject lead: Tomas. Launch: 3 May 2027. Budget: 18 thousand euros.\n\nThe old website cost 9,000 euros in 2019."
+      },
+      "conflicts": [
+        [
+          "choir_rules.md",
+          "from 7 pm",
+          "choir_newsletter.txt",
+          "7:30 pm"
+        ],
+        [
+          "choir_newsletter.txt",
+          "20 March 2027",
+          "my_calendar_notes.md",
+          "20 March 2027"
+        ],
+        [
+          "trip_kenya.md",
+          "1,450 euros",
+          "safari_invoice.txt",
+          "1,540 euros"
+        ],
+        [
+          "server_runbook.md",
+          "30 days",
+          "server_audit.md",
+          "14 days"
+        ],
+        [
+          "meeting_minutes.txt",
+          "Priya",
+          "project_plan.md",
+          "Tomas"
+        ]
+      ],
+      "optional": [],
+      "links": [
+        [
+          "garden_diary.md",
+          "black spots",
+          "tomato_book.md",
+          "calcium"
+        ],
+        [
+          "my_calendar_notes.md",
+          "which vaccinations",
+          "travel_clinic.md",
+          "yellow fever"
+        ]
+      ],
+      "deadlines": {
+        "2027-02-15": "fee",
+        "2027-03-01": "deposit",
+        "2027-03-20": "concert",
+        "2027-04-06": "tax",
+        "2027-05-03": "launch"
+      }
+    }
   }
- }
 }

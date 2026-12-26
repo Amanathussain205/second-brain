@@ -1,6 +1,6 @@
 """Measure the briefing on made-up documents with planted conflicts.
 
-    python -m eval.evaluate_briefing WORK_FOLDER tune|final|fresh [--facts-only]
+    python -m eval.evaluate_briefing WORK_FOLDER tune|final|fresh|unseen [--facts-only]
 
 Reports how many planted conflicts were found, and how many alerts were false. The
 look-alikes in the documents (another year, another person, 48 hours = two days) are there
